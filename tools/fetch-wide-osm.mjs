@@ -3,7 +3,7 @@
 import fs from 'node:fs'; import path from 'node:path'; import { FRAME, utmToWgs84 } from '../js/ottawa-frame.js';
 const CACHE = process.env.OTTAWA_CACHE || path.join(import.meta.dirname, 'data/cache'), OUT = path.join(CACHE, 'wide'), PARTS = path.join(OUT, 'osm-parts'); fs.mkdirSync(PARTS, { recursive: true });
 const [E0, N0, E1, N1] = FRAME.wide, C = [[E0, N0], [E1, N0], [E0, N1], [E1, N1]].map(([e, n]) => utmToWgs84(e, n)), lon = C.map(c => c.lon), lat = C.map(c => c.lat), box = [Math.min(...lat) - .0005, Math.min(...lon) - .0005, Math.max(...lat) + .0005, Math.max(...lon) + .0005];
-const SPLIT = { ottawa: [4, 3], parts: [2, 2], street_things: [3, 2] }, NAME = { ottawa: 'osm' }, wait = ms => new Promise(r => setTimeout(r, ms)), HOSTS = ['https://overpass-api.de/api/interpreter', 'https://lz4.overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
+const SPLIT = {}, NAME = { ottawa: 'osm' }, wait = ms => new Promise(r => setTimeout(r, ms)), HOSTS = ['https://overpass.private.coffee/api/interpreter', 'https://overpass-api.de/api/interpreter', 'https://lz4.overpass-api.de/api/interpreter'];
 async function ask(q, file) {
   if (fs.existsSync(file)) return; for (let k = 0; k < 24; k++) { const host = HOSTS[k % HOSTS.length]; try {
     const r = await fetch(host, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': 'city-map-research/1.0' }, signal: AbortSignal.timeout(300000) }), t = await r.text();

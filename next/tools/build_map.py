@@ -313,7 +313,7 @@ def early(ways):
     wide = [(a, b, min(f, max(o[2] for o in out if math.dist(o[3], P) < 16 and o[4][0] * u[0] + o[4][1] * u[1] > .9))) for a, b, m, P, u, f in out]
     return [q for q in wide if q[2] >= 2]
 def lengthen(ways):
-    by = {w['id']: w for w in ways}; more = early(ways) if WIDE else []; more = [q for q in more if q[:2] not in {r[:2] for r in RAISED}] + [r for r in RAISED if r[:2] not in {q[:2] for q in LONGER}] + ([('w85093130', 'w88431294', 4)] if WIDE else []); log('bridges that start a little earlier', len(more))
+    by = {w['id']: w for w in ways}; more = early(ways) if WIDE else []; more = [q for q in more if q[:2] not in {r[:2] for r in RAISED}] + [r for r in RAISED if r[:2] not in {q[:2] for q in LONGER}] ; log('bridges that start a little earlier', len(more))
     for a, b, m in LONGER + more:
         a, b = by[a], by[b]; auto = m if (a['id'], b['id'], m) in more else 0
         # a runs towards b, and b away from it, whichever way they are drawn
@@ -608,12 +608,16 @@ def make_decks(ways, AREA, lids=(), pits=()):
         road = [w for w in mine if RANK.get(w['kind'], 11) <= 7]; name = 'Plaza Bridge' if plaza else next((w['name'] for w in sorted(road or mine, key=lambda w: -w['line'].length) if w['name']), 'footbridge')
         out.append(dict(poly=p, name=name, road=road, ways=mine, plaza=plaza, own=next((OWN[w['id']] for w in mine if w['id'] in OWN), None)))
         for w in mine: w['up'] = len(out)
-    mine = [w for w in ways if w.get('wall')]; out.append(dict(poly=Polygon([off_wall(*q) for q in WALL['rim']]), name=mine[0]['name'], road=mine, ways=mine, plaza=False, closed=True))
+    mine = [w for w in ways if w.get('wall')]
+    if mine: out.append(dict(poly=Polygon([off_wall(*q) for q in WALL['rim']]), name=mine[0]['name'], road=mine, ways=mine, plaza=False, closed=True))
     for w in mine: w['up'] = len(out)
     for i, k in enumerate(pits):
         mine = [w for w in ways if inpit.get(id(w)) == i]; out.append(dict(poly=k['deck'], name='underpass', road=[w for w in mine if RANK.get(w['kind'], 11) <= 7], ways=mine, plaza=False, pit=i))
         for w in mine: w['up'] = len(out)
     return out
+
+# Convent Glen North: the tables above describe bridges, ramps and walls of central Ottawa. None of them is on this map.
+LOW = set(); BETWEEN = set(); NO_STEPS = set(); LONGER = []; BESIDE = [(1e9, 1e9)]; HIGH = {}; DECKS = {}; RAISED_STREETS = []; LANES = {}; OWN_DECK = {}; TURN = {}; CARRIED = {}; CORNERS = []; STANDS = {}
 
 def main():
     d = json.load(open(SRC, encoding='utf8')); X0, Z0, X1, Z1 = d['bounds']; AREA = box(X0, Z0, X1, Z1)
@@ -641,8 +645,8 @@ def main():
             if w['id'] in DOORS: w['tunnel'] = 0; went[w['id']] = {k: w[k] for k in ('p', 'n', 'w', 'tunnel')}
     d['shut'] = raised_streets(d['ways'], went) if WIDE else []
     json.dump(went, open(os.path.join(OUT, 'lines.json'), 'w')); log(told)
-    if WIDE: raise_ends(d['ways']); footbridges(d['ways'])
-    lengthen(d['ways']); reach_banks(d['ways']); wall_ways(d['ways']); lids = covers(d) if WIDE else []; lidded = unary_union(lids) if lids else Polygon()
+    if WIDE: raise_ends(d['ways'])      # (footbridges() is about central Ottawa's)
+    lengthen(d['ways']); reach_banks(d['ways']); lids = covers(d) if WIDE else []; lidded = unary_union(lids) if lids else Polygon()
     for w in d['ways']:
         w['line'] = LineString(w['p']) if len(w['p']) > 1 else None; w['up'] = 0
     decks = make_decks(d['ways'], AREA, lids, d.get('pits', []))

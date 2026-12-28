@@ -61,7 +61,7 @@ function buildSigns(B, group) {
     line('Rideau Canal Skateway', 42, 48); line('Patinoire du canal Rideau', 38, 98); if (name) { line(name + ' Stairs', 34, 166, '#cfe0ee', 600); line('Escalier ' + name, 34, 208, '#cfe0ee', 600); } g.fillStyle = '#1f8a4c'; g.fillRect(x, y + 246, SIGN.px, SIGN.py - 246); line('OPEN · OUVERTE', 46, 299); });
   const put = (cell, f, x, y, z, turn) => { const p = new THREE.PlaneGeometry(SIGN.w, SIGN.h), uv = p.attributes.uv, u = cell % 2, v = cell >> 1; for (let i = 0; i < uv.count; i++) uv.setXY(i, (u + uv.getX(i)) / 2, 1 - (v + 1 - uv.getY(i)) / rows); if (turn) p.rotateY(Math.PI); p.translate(x, y, -z).rotateY(-f.yaw).translate(f.x, f.y, f.z); L.push(p); };
   S.forEach((s, i) => { const f = { x: s.x, y: s.top - .1, z: s.z, yaw: s.yaw }, x = s.half + .95, z = s.wall - .7; put(i, f, x, 1.75, z - .04, false); B.add(f, 'metal', STEEL, SIGN.w + .06, SIGN.h + .06, .05, x, 1.75, z); for (const p of [-.45, .45]) B.add(f, 'metal', STEEL, .07, 2.2, .07, x + p, 1.1, z + .05); }); for (const h of H) put(cells.length - 1, { x: h.x, y: iceHeight(), z: h.z, yaw: h.yaw }, 0, .25 + HUT - .36, h.wide / 2 + .09, true);
-  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; const m = new THREE.Mesh(mergeGeometries(L), new THREE.MeshStandardMaterial({ map, roughness: .5 })); m.name = 'skateway signs'; m.receiveShadow = true; group.add(m);
+  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; if (!L.length) return; /* a map without the skateway */ const m = new THREE.Mesh(mergeGeometries(L), new THREE.MeshStandardMaterial({ map, roughness: .5 })); m.name = 'skateway signs'; m.receiveShadow = true; group.add(m);
 }
 
 export class Skateway {

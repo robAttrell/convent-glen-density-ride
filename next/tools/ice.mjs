@@ -4,6 +4,11 @@ import fs from 'node:fs'; import path from 'node:path'; import { ours, BUILT, WI
 const { CITY_DATA } = await ours('js/ottawa-geodata.js'), W = CITY_DATA.winter, points = r => Array.from({ length: r.length / 2 }, (_, i) => [r[i * 2], r[i * 2 + 1]]);
 const inside = (R, x, z) => { let c = false; for (let i = 0, k = R.length - 1; i < R.length; k = i++) { const [a, b] = R[k], [p, q] = R[i]; if (b > z !== q > z && x < a + (p - a) * (z - b) / (q - b)) c = !c; } return c; };
 const off = (R, x, z) => { let d = 1e9; for (let i = 0, k = R.length - 1; i < R.length; k = i++) { const [a, b] = R[k], dx = R[i][0] - a, dz = R[i][1] - b, t = Math.max(0, Math.min(1, ((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz || 1))); d = Math.min(d, Math.hypot(a + dx * t - x, b + dz * t - z)); } return d; };
+if (!W.skateway?.length) { // a map without the canal, such as Convent Glen North: only its outdoor rinks. The ride's code expects a canal, so it gets a tiny one far outside the map (F), where nobody comes
+  const F = 90000;
+  const rinks = (W.rinks || []).filter(r => points(r).every(([x, z]) => beyondArea(x, z) < -25));
+  fs.writeFileSync(path.join(BUILT, 'ice.js'), `// Written by next/tools/ice.mjs from OpenStreetMap (© OpenStreetMap contributors, ODbL). Don't change it by hand.\nexport default ${JSON.stringify({ skateway: [F, F, F + 40, F, F + 40, F + 10, F, F + 10], middle: [F + 4, F + 5, 4, F + 8, F + 5, 4, F + 12, F + 5, 4, F + 16, F + 5, 4, F + 20, F + 5, 4, F + 24, F + 5, 4, F + 28, F + 5, 4, F + 32, F + 5, 4, F + 36, F + 5, 4], arms: [], stairs: [], huts: [], rinks })};\n`);
+  console.log(`ice.js: no skateway on this map, ${rinks.length} rinks`); process.exit(0); }
 const S = points(W.skateway[0]), X = S.map(p => p[0]), Z = S.map(p => p[1]), q = 2, x0 = Math.min(...X), z0 = Math.min(...Z), nx = Math.ceil((Math.max(...X) - x0) / q) + 1, nz = Math.ceil((Math.max(...Z) - z0) / q) + 1, D = new Float32Array(nx * nz).fill(-1);
 for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = x0 + i * q, z = z0 + j * q; if (inside(S, x, z)) D[j * nx + i] = off(S, x, z); }
 const cellBy = ([x, z]) => { let b = -1, bd = 1e9; for (let k = 0; k < D.length; k++) if (D[k] > 0) { const d = Math.hypot(x0 + k % nx * q - x, z0 + Math.floor(k / nx) * q - z); if (d < bd) { bd = d; b = k; } } return b; };

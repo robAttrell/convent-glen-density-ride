@@ -41,7 +41,7 @@ export const FRAME = {
   N0: 5029957,
   H0: 41.45, // the lowest ground in the frame (the Ottawa River), CGVD2013
   utm: [444800, 5028900, 446800, 5031300], // [minE, minN, maxE, maxN]: 2.0 x 2.4 km
-  wide: [439632, 5024837, 450128, 5033029], // the whole map of the new ride: 10.5 x 8.2 km around the outline in js/ottawa-area.js
+  wide: [456064, 5034688, 459648, 5038016], // the whole map of the new ride: 3.6 x 3.3 km around the outline in js/ottawa-area.js (Convent Glen North)
   terrainCell: 4
 };
 
