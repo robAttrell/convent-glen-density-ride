@@ -1,4 +1,5 @@
 import { ahead, mapHere } from './net.js'; // first: it opens the zipped data for everybody else
+import { choose, resumeAt } from './density.js';
 import * as THREE from 'three';
 import { U, clamp, damp, lerp } from './data.js'; import { MAP, GP as gp, SP as sp } from './map.js'; import { Blocks } from './blocks.js'; import { Far } from './far.js';
 import { makeTextures } from './textures.js';
@@ -35,6 +36,8 @@ let blocks, game, want = false, skateway, mode = 'load', q = Q.high, renderer, s
 const I = { steer: 0, go: false, brake: false, brakeHeld: 0, sprint: false, skid: false, hop: false, back: false, looking: false }, K = {}, touch = { on: false, x: 0, steer: 0 };
 
 const A = {
+  /** What if: another share of apartment buildings. The ride loads afresh where it is (src/density.js). */
+  density(d, s) { choose(d, s, [bike.pos.x, bike.pos.z, bike.yaw * 180 / Math.PI]); },
   /** Onto the canal from wherever one is: if the ice isn't open, the season changes to winter. */
   skate() { if (bike.skates) return A.resume(); if (!season.skating) { ui.saved.season = 'winter'; ui.save(); A.weather(); } const p = bike.pos, S = stairs().map(s => [Math.hypot(s.x - p.x, s.z - p.z), s]).sort((a, b) => a[0] - b[0])[0][1]; A.resume(); bike.skater.cut(() => { fly = null; bike.skater.start({ stair: S }, Math.max(30, nearest(SHEETS[0].track, S.x, S.z)[0])); }); },
   map() { mode === 'aloft' ? A.resume() : mode === 'ride' && rise(); }, pause(tab) { if (mode === 'photo') photo(false); if (mode === 'ride') { mode = 'pause'; ui.riding(false); root.classList.remove('bare'); ui.open(typeof tab === 'string' ? tab : undefined); } }, resume() { if (mode === 'pause') { mode = 'ride'; ui.close(); ui.riding(true); canvas.focus(); } else if (mode === 'aloft') descend(); },
@@ -95,7 +98,7 @@ async function boot() {
   game = new Game({ scene, ui, bike, streets, traffic, world, life, sound, season, bounds: ground.bounds }); ui.build(streets); { const p = new Path2D(); for (const k of ['river']) { const v = gp.get(k + '.v'), ix = gp.get(k + '.i'); for (let i = 0; i < ix.length; i += 3) { p.moveTo(v[ix[i] * 2], v[ix[i] * 2 + 1]); p.lineTo(v[ix[i + 1] * 2], v[ix[i + 1] * 2 + 1]); p.lineTo(v[ix[i + 2] * 2], v[ix[i + 2] * 2 + 1]); } /* without closePath, which takes seconds here */ } ui.water = p; }
   roads = roadMap(); A.quality(ui.saved.quality); A.weather(); sound.volume(ui.saved.vol); traffic.density = +ui.saved.city * q.cars * SOME; addEventListener('resize', () => quality(quality.k)); sky.raise({ lamps: props.lit, trees: props.treeGrid, streets }); sky.cars = traffic;
   // the blocks round the start; those further off are built while one rides
-  blocks.w = { ground, city, streets, props, sky }; blocks.tell(b => { traffic.trails.add(b.s); parking.lots(b.s.get('stalls'), b.s.get('stallid')); traffic.people.town(b.L); traffic.people.stand(onPlatforms(b)); traffic.people.shops(b.b); game.houses(b.b); sound.houses(b.b); }); const S0 = STARTS[0], at = /[?&]at=([-\d.]+),([-\d.]+),([-\d.]+)/.exec(location.search)?.slice(1).map(Number) || [S0.x, S0.z]; // ?at=x,z,compass starts anywhere
+  blocks.w = { ground, city, streets, props, sky }; blocks.tell(b => { traffic.trails.add(b.s); parking.lots(b.s.get('stalls'), b.s.get('stallid')); traffic.people.town(b.L); traffic.people.stand(onPlatforms(b)); traffic.people.shops(b.b); game.houses(b.b); sound.houses(b.b); }); const S0 = STARTS[0], at = /[?&]at=([-\d.]+),([-\d.]+),([-\d.]+)/.exec(location.search)?.slice(1).map(Number) || resumeAt || [S0.x, S0.z]; // ?at=x,z,compass starts anywhere
   const far = new Far(scene, blocks).load(wait);
   await blocks.open(at[0], at[1], START, f => ui.progress(.65 + f * .3, tr('Laying bricks', 'On pose les briques'))); window.MARK?.('blocks'); await far; window.MARK?.('far'); if (at[2] === undefined) put(streets.nearest(S0.x, S0.z, 80, 5, S0.yaw * Math.PI / 180), S0.yaw); else bike.place(at[0], at[1], at[2] * Math.PI / 180); ground.road.start(bike.pos.x, bike.pos.z); sky.town.whole(bike.pos.x, bike.pos.z);
   bike.traffic = traffic; sound.attach({ traffic, life, props, streets, sky, camera, gp, trains, bounds: ground.bounds });

@@ -157,3 +157,6 @@ export const THINGS = [
   { id: 'traffic_light', name: 'Traffic light', fr: 'Feu de circulation', where: 'You will be waiting at one soon enough.', ou: 'Vous y attendrez bien assez tôt.' },
   { id: 'skater', name: 'Skater', fr: 'Patineur', where: 'On the canal, in the skating season.', ou: 'Sur le canal, pendant la saison de patinage.' },
 ];
+
+// This copy of the ride is Convent Glen North alone (js/ottawa-frame.js): what lies outside its map is not offered.
+{ const [E0, N0, E1, N1] = [456064, 5034688, 459648, 5038016], X0 = E0 - 445776, X1 = E1 - 445776, Z0 = 5029957 - N1, Z1 = 5029957 - N0; for (let i = SIGHTS.length; i--;) if (!(SIGHTS[i].x > X0 && SIGHTS[i].x < X1 && SIGHTS[i].z > Z0 && SIGHTS[i].z < Z1)) SIGHTS.splice(i, 1); }

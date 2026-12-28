@@ -4,6 +4,7 @@ import { STARTS } from './places.js';
 import { TIMES, WEATHERS } from './sky.js';
 import { SEASONS } from './season.js';
 import { creditsHTML } from './credits.js';
+import { density, levels, shopShare } from './density.js';
 import { ALBUM, JOBS, SIGHTS, THINGS } from './game.js';
 import { cityAt } from '../ours/js/ottawa-border.js'; import { SAVED, clock, firstRide, lang, metres, named, near, num, place, speak, tr } from './lang.js';
 const el = (t, c, h, p) => { const e = document.createElement(t); if (c) e.className = c; if (h) e.innerHTML = h; p?.append(e); return e; }, text = (t, c, s, p) => { const e = el(t, c, '', p); e.textContent = s; return e; };
@@ -16,7 +17,7 @@ export class UI {
     this.loadEl = root.querySelector('.load'); speak(this.saved.lang); this.head();
   }
   /** The loading screen's title and the page's own, in the language of the day. */
-  head() { this.loadEl.querySelector('h1 span').textContent = tr('A ride through the city', 'Une balade en ville'); document.title = tr('Pedal Ottawa 3D: a ride through the city', 'Pedal Ottawa 3D : une balade en ville'); }
+  head() { this.loadEl.querySelector('h1 span').textContent = tr('A ride through the city', 'Une balade en ville'); document.title = tr('Pedal Ottawa 3D: Convent Glen North, what if', 'Pedal Ottawa 3D : Convent Glen Nord, et si'); }
   progress(f, t) { this.loadEl.querySelector('i').style.width = (f * 100).toFixed(1) + '%'; if (t) this.loadEl.querySelector('p').textContent = t; }
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.saved)); } catch {} }
   /** The album's pictures. When the browser has no more room, the oldest go. */
@@ -77,7 +78,13 @@ export class UI {
   tab_ride(q) {
     const s = this.saved, A = this.A, row = (name, opts, cur, set) => { const d = el('div', 'row', '', q); text('span', '', name, d); for (const [k, t] of opts) { const b = text('button', '', t, d); b.setAttribute('aria-pressed', String(k) === String(cur)); b.onclick = () => { set(k); this.save(); this.open(); }; } }, of = L => Object.entries(L).map(([k, v]) => [k, named(v)]);
     row(tr('Season', 'Saison'), of(SEASONS), s.season, k => { s.season = k; A.weather(); }); row(tr('Time of day', 'Heure'), of(TIMES), s.time, k => { s.time = k; A.weather(); }); row(tr('Weather', 'Météo'), of(WEATHERS), s.rain, k => { s.rain = +k; A.weather(); }); row(tr('Traffic', 'Circulation'), [[0, tr('None', 'Aucune')], [.5, tr('Light', 'Légère')], [1, tr('Busy', 'Dense')]], s.city, k => { s.city = k; A.traffic(k); });
-    { const d = el('div', 'row', '', q); text('span', '', tr('Skating', 'Patinage'), d); text('button', '', tr('Skate on the canal', 'Patiner sur le canal'), d).onclick = () => A.skate(); }
+    { /* what if: src/density.js */ let d = density, sh = shopShare, L = []; const box = el('div', 'row', '', q); text('span', '', tr('What if: apartments', 'Et si : appartements'), box); const v = el('input', '', '', box); Object.assign(v, { type: 'range', min: 0, max: 100, step: 10 }); v.value = d; v.setAttribute('aria-label', tr('Share of the detached houses replaced by low-rise apartment buildings', 'Part des maisons individuelles remplacées par de petits immeubles d’appartements')); const out = text('b', '', '', box), go = text('button', '', tr('Apply', 'Appliquer'), box);
+      const box2 = el('div', 'row', '', q); text('span', '', tr('Shops below them', 'Commerces au rez-de-chaussée'), box2); const bs = [[0, tr('None', 'Aucun')], [15, tr('Some', 'Quelques-uns')], [50, tr('Many', 'Beaucoup')]].map(([k, t]) => { const b = text('button', '', t, box2); b.onclick = () => { sh = k; show(); }; return [k, b]; }), note = text('p', '', '', q);
+      const show = () => { out.textContent = ' ' + d + ' % '; for (const [k, b] of bs) b.setAttribute('aria-pressed', k === sh); go.disabled = d === density && sh === shopShare; go.setAttribute('aria-pressed', !go.disabled); const o = L.find(o => o.share === d);
+        note.textContent = !d ? tr('The neighbourhood as it is mapped. Move the slider and choose Apply: the ride loads again with a share of the detached houses replaced by apartment buildings.', 'Le quartier tel qu’il est cartographié. Déplacez le curseur et choisissez Appliquer : la balade se recharge avec une part des maisons individuelles remplacées par des immeubles d’appartements.')
+          : o ? tr(`${num(o.replaced)} of ${num(o.houses)} detached houses make way for ${num(o.buildings)} apartment buildings of three or four storeys: about ${num(o.homesAfter)} homes where there are ${num(o.homesBefore)} today, and room for up to ${num(o.shopUnits)} shops. These buildings are invented: a model, not a plan.`, `${num(o.replaced)} des ${num(o.houses)} maisons individuelles font place à ${num(o.buildings)} immeubles d’appartements de trois ou quatre étages : environ ${num(o.homesAfter)} logements là où il y en a ${num(o.homesBefore)} aujourd’hui, et de la place pour ${num(o.shopUnits)} commerces au plus. Ces immeubles sont inventés : un modèle, pas un projet.`) : tr('These buildings are invented: a model, not a plan.', 'Ces immeubles sont inventés : un modèle, pas un projet.'); };
+      v.oninput = () => { d = +v.value; if (d && L.length) d = L.map(o => o.share).reduce((a, b) => Math.abs(b - d) < Math.abs(a - d) ? b : a); show(); }; v.onchange = () => { v.value = d; }; /* only the shares that have a map */ go.onclick = () => { this.save(); A.density(d, sh); }; levels().then(l => { L = l; show(); }); show(); }
+    /* no canal on this map: the row for skating is left out */
     row(tr('Graphics', 'Graphisme'), [['auto', 'Auto'], ['low', tr('Low', 'Bas')], ['medium', tr('Medium', 'Moyen')], ['high', tr('High', 'Élevé')]], s.quality, k => { s.quality = k; A.quality(k); });
     { const d = el('div', 'row', '', q); text('span', '', tr('Sound', 'Son'), d); const v = el('input', '', '', d); Object.assign(v, { type: 'range', min: 0, max: 1, step: .05 }); v.setAttribute('aria-label', tr('Sound volume', 'Volume du son')); v.value = s.vol; v.oninput = () => { s.vol = +v.value; A.volume(s.vol); this.save(); }; }
     row(tr('Language', 'Langue'), [['en', 'English'], ['fr', 'Français']], lang.id, k => { s.lang = k; speak(k); this.words(); });
@@ -85,7 +92,7 @@ export class UI {
     const u = el('ul', 'stats', '', q), all = tr(' of ', ' sur '); for (const [b, t] of [[num(Math.max(0, s.metres) / 1000, 1), tr('km ridden', 'km parcourus')], [s.found.length + all + SIGHTS.length, tr('sights', 'attraits')], [Object.keys(s.album).length + all + ALBUM, tr('photographed', 'photographiés')], [Object.keys(s.medals).length + all + JOBS.length, tr('delivered', 'livrées')]]) { const li = el('li', '', '', u); text('b', '', String(b), li); li.append(t); }
   }
   tab_jobs(q) {
-    const s = this.saved; text('p', '', tr('Pick a delivery and you start at the pick-up, with the goods on your front rack. The clock starts when you pedal.', 'Choisissez une livraison : vous partez du point de cueillette, la marchandise sur le porte-bagages. Le chrono démarre quand vous pédalez.'), q); const u = el('ul', 'jobs', '', q);
+    const s = this.saved; if (!JOBS.length) { text('p', '', tr('There are no deliveries in Convent Glen North yet.', 'Il n’y a pas encore de livraisons à Convent Glen Nord.'), q); return; } text('p', '', tr('Pick a delivery and you start at the pick-up, with the goods on your front rack. The clock starts when you pedal.', 'Choisissez une livraison : vous partez du point de cueillette, la marchandise sur le porte-bagages. Le chrono démarre quand vous pédalez.'), q); const u = el('ul', 'jobs', '', q);
     for (const j of JOBS) { const m = s.medals[j.id], b = el('button', '', '', el('li', m ? 'm' + m : '', '', u)); text('b', '', named(j), b); text('span', '', tr(`${j.from[0]} to ${j.to[0]}`, `${j.from[1]} – ${j.to[1]}`), b); text('i', '', m ? `${['', 'Bronze', tr('Silver', 'Argent'), tr('Gold', 'Or')][m]}, ${clock(s.best[j.id])}` : tr('Not done yet', 'Pas encore faite'), b); b.onclick = () => this.A.job(j.id); }
   }
   /** A sight's text with the pages it comes from. */

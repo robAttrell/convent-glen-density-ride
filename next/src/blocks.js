@@ -1,6 +1,6 @@
 // The city comes in blocks of 512 m (data/b, cut by next/tools/split.mjs). What lies round the rider is fetched and built a little in every frame; what is far behind is taken down again.
 // What the rules of the game need (walls, lamps, curbs, crossings, parked cars) is added once and stays: only shapes and pictures go.
-import * as THREE from 'three';
+import { mapFile, openShops } from './density.js'; import * as THREE from 'three';
 import { openPack, part } from './data.js';
 import { MAP, SIZE } from './map.js';
 import { shed } from './lean.js';
@@ -26,7 +26,7 @@ export class Blocks {
   tell(fn) { this.fns.push(fn); for (const b of this.known) fn(b); }
   /** Fetches the file of a block. From then on it is known what lies where in it. */
   async fetch(b) {
-    b.asked = true; this.asked++; try { const p = await openPack(`./data/b/${b.k}.z`); b.g = part(p, 'g'); b.b = part(p, 'b'); b.s = part(p, 's'); this.w.ground.know(b); this.w.streets.tracks(b.s.lines('railway')); b.pack = p; b.tries = 0; }
+    b.asked = true; this.asked++; try { const p = await openPack(mapFile(`b/${b.k}.z`)); b.g = part(p, 'g'); b.b = openShops(part(p, 'b')); b.s = part(p, 's'); this.w.ground.know(b); this.w.streets.tracks(b.s.lines('railway')); b.pack = p; b.tries = 0; }
     catch (e) { b.tries = (b.tries || 0) + 1; this.lost++; console.warn('block ' + b.k + ': ' + e.message); setTimeout(() => { b.asked = false; }, Math.min(30000, 1000 * 2 ** b.tries)); } finally { this.asked--; }
   }
   *raise(b) {

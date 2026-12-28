@@ -37,3 +37,6 @@ export const JOBS = [
 export const par = len => Math.round(len / 9 + 12);
 /** 3 gold, 2 silver, 1 bronze: later than that is still delivered, and still bronze the first time. */
 export const medal = (t, gold) => t <= gold ? 3 : t <= gold * 1.3 ? 2 : t <= gold * 1.7 ? 1 : 0;
+
+// This copy of the ride is Convent Glen North alone (js/ottawa-frame.js): deliveries that begin or end outside its map are not offered.
+{ const X0 = 456064 - 445776, X1 = 459648 - 445776, Z0 = 5029957 - 5038016, Z1 = 5029957 - 5034688, on = p => p[2] > X0 && p[2] < X1 && p[3] > Z0 && p[3] < Z1; for (let i = JOBS.length; i--;) if (!(on(JOBS[i].from) && on(JOBS[i].to))) JOBS.splice(i, 1); }

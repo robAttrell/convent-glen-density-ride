@@ -2,7 +2,7 @@
 import { bar } from '../ottawa.js'; import { masonry } from './seen.js';
 export const meta = { id: 'redbrick_house', name: 'Red-brick house', chimneys: true };
 const FRAME = [0xe6e2d8, 0xe6e2d8, 0xdcd6c6, 0x2c3b33, 0x3a2622, 0x1f2123], PORCH = [0xe2ddd1, 0xd8d3c6, 0x5a3a30, 0x3b4a44, 0xb9b4a8, 0x7b8488], DOOR = [0x3b1d1a, 0x1d2f28, 0x20303f, 0x5a4632, 0x141516, 0x7a2e25, 0x8a8d86];
-export function fits(p) { return p.wall === 'brick' && p.use === 'house' && p.H < 13.5 && (p.what === 1 || p.area < 300 && p.what !== 5) ? 1 : 0; }
+export function fits(p) { return p.wall === 'brick' && p.use === 'house' && p.H < 13.5 && (p.what === 1 || p.area < 300 && p.what !== 5 && !(p.what === 2 && p.H > 9.5) /* flats of three storeys are no house, however small their lot (next/tools/infill.py) */) ? 1 : 0; }
 function plan(f, h) {
   const p = f.plot, o = p.look?.house ? p.look : {} /* what is known from a photograph; the rest is drawn by lot */, street = f.k === 2 && f.e >= 0, n = f.W < (street ? 1.8 : 2.2) ? 0 : f.main ? (f.W < 4 ? 1 : f.W < 7.4 ? 2 : Math.round(f.W / 2.9)) : street ? Math.max(1, Math.round(f.W / 3.3)) : Math.floor(f.W / 3.6), kind = { arch: 'arched', stone: 'lintel', plain: 'plain' }[o.heads] ?? h.pick(p, 'kind', ['arched', 'arched', 'lintel', 'lintel', 'plain']), units = Math.max(1, Math.round(f.W / 7)), side = h.chance(p, 'side', .5) ? 0 : 1;
   const B = f.W / Math.max(1, n), doors = f.main && n ? Array.from({ length: Math.min(units, n) }, (_, u) => { const a = Math.floor(u * n / units), b = Math.max(a, Math.floor((u + 1) * n / units) - 1); return side ? b : a; }) : [], sill = f.pave > 4.2 ? .48 : .2;
