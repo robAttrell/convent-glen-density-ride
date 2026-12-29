@@ -10,10 +10,12 @@ next/tools/build_map.py and what follows it then build a map of their own (next/
 Assumed, all of it:
   - which houses go first: those near an O-Train station and those on a main street, the rest by lot (a fixed draw per house,
     so a larger share always contains the smaller one);
-  - houses side by side on one street that both go are replaced together, up to three, by one longer building;
-  - the building stands where the houses stood, keeps their distance from the street, is 1.5 m wider on each side and
-    deep enough for about 300 m2 of floor, as far as nothing else stands in the way;
-  - three storeys, four where two or more lots are joined near a station or on a main street;
+  - every house that goes is replaced by one small building on its own lot: it stands where the house stood, keeps its
+    distance from the street and its width, and is deep enough for 150 to 210 m2 a floor, two homes on each: 4 to 8 homes
+    in three or four storeys (four more often near a station or on a main street);
+  - gathering places: three houses side by side make way for a community hall of two storeys with a cafe, beside a paved
+    square with benches, picnic tables and bike racks. Three of them at the smallest share, twelve when every house goes,
+    spread over the neighbourhood, by a park or on a main street where that is possible;
   - shops on the ground floor on main streets, and in the given share of the other buildings. The building's 'hide' is then
     100 + the share from which the ride shows them: its menu can ask for fewer shops than were built, not for more;
   - a home takes 75 m2 of 80 % of the floor area above the shops.
@@ -64,56 +66,53 @@ houses.sort(key=lambda h: h['key'])
 for k, h in enumerate(houses): h['at'] = 100 * (k + .5) / len(houses)      # the share at which this house goes
 going = [h for h in houses if h['at'] <= SHARE]
 
-# ---------- neighbours on one street go together
-of = {h['i']: h for h in going}; root = {h['i']: h['i'] for h in going}
+# ---------- three neighbours on one street: the places where a community hall and its square can go
+root = {h['i']: h['i'] for h in houses}
 def find(a):
     while root[a] != a: root[a] = root[root[a]]; a = root[a]
     return a
-if going:
-    gt = STRtree([h['g'] for h in going])
-    for k, h in enumerate(going):
-        for j in gt.query(h['g'].buffer(7)):
-            o = going[int(j)]
-            if o['i'] <= h['i'] or o['g'].distance(h['g']) > 7: continue
-            same = (h['w']['name'] and h['w']['name'] == o['w']['name']) or h['w']['id'] == o['w']['id']
-            dx, dz = o['g'].centroid.x - h['g'].centroid.x, o['g'].centroid.y - h['g'].centroid.y
-            if same and abs(h['t'][0] * o['t'][0] + h['t'][1] * o['t'][1]) > .9 and abs(dx * h['n'][0] + dz * h['n'][1]) < 8 and h['n'][0] * o['n'][0] + h['n'][1] * o['n'][1] > .8: root[find(o['i'])] = find(h['i'])
+ht = STRtree([h['g'] for h in houses])
+for h in houses:
+    for j in ht.query(h['g'].buffer(7)):
+        o = houses[int(j)]
+        if o['i'] <= h['i'] or o['g'].distance(h['g']) > 7: continue
+        same = (h['w']['name'] and h['w']['name'] == o['w']['name']) or h['w']['id'] == o['w']['id']
+        dx, dz = o['g'].centroid.x - h['g'].centroid.x, o['g'].centroid.y - h['g'].centroid.y
+        if same and abs(h['t'][0] * o['t'][0] + h['t'][1] * o['t'][1]) > .95 and abs(dx * h['n'][0] + dz * h['n'][1]) < 5 and h['n'][0] * o['n'][0] + h['n'][1] * o['n'][1] > .8: root[find(o['i'])] = find(h['i'])
 groups = {}
-for h in going: groups.setdefault(find(h['i']), []).append(h)
-runs = []
+for h in houses: groups.setdefault(find(h['i']), []).append(h)
+green = [Polygon(p['ring']).buffer(0) for p in d['parks'] if p['kind'] in ('park', 'playground', 'pitch', 'recreation_ground')]; gtree = STRtree(green)
+sites = []
 for G in groups.values():
-    t = G[0]['t']; G.sort(key=lambda h: h['g'].centroid.x * t[0] + h['g'].centroid.y * t[1]); run = []
-    for h in G:
-        if run and (len(run) == 3 or h['g'].distance(run[-1]['g']) > 7): runs.append(run); run = []
-        run.append(h)
-    if run: runs.append(run)
-runs.sort(key=lambda r: min(h['at'] for h in r))
+    t = G[0]['t']; G.sort(key=lambda h: h['g'].centroid.x * t[0] + h['g'].centroid.y * t[1])
+    for k in range(0, len(G) - 2, 3):
+        run = G[k:k + 3]
+        if any(run[j + 1]['g'].distance(run[j]['g']) > 7 for j in range(2)): continue
+        c = run[1]['g'].centroid; near = float(green[int(gtree.nearest(c))].distance(c)) if green else 999
+        sites.append(dict(run=run, x=c.x, z=c.y, good=near < 90 or any(h['main'] for h in run)))
+pool = [s for s in sites if s['good']] if sum(s['good'] for s in sites) >= 24 else sites
+mid = ride.centroid; order = []
+if pool:
+    order = [min(pool, key=lambda s: math.hypot(s['x'] - mid.x, s['z'] - mid.y))]          # the first in the middle, each next one as far from the others as can be
+    while len(order) < min(40, len(pool)):
+        order.append(max((s for s in pool if s not in order), key=lambda s: min(math.hypot(s['x'] - o['x'], s['z'] - o['z']) for o in order)))
+HUBS = max(3, round(SHARE / 100 * 12)) if SHARE > 0 else 0
 
 # ---------- what a new building must keep clear of
-gone = {h['i'] for h in going}
-block = [F[i].buffer(2) for i in range(len(B)) if i not in gone and not F[i].is_empty]
-for w in ways:
-    if w['bridge'] or w['tunnel']: continue
-    block.append(LineString(w['p']).buffer((float(w['w']) or 2) / 2 + (1.5 if w['kind'] in STREET or w['kind'] == 'motorway' else .5), cap_style=2))
-for r in d['sidewalks']:
-    if len(r[0]) > 2: block.append(Polygon(r[0], r[1:]).buffer(0))
-for k in ('water', 'lots'):
-    for q in d[k]: block.append(Polygon(q['ring']).buffer(0))
-for p in d['parks']: block.append(Polygon(p['ring'], p.get('holes') or []).buffer(0))
-for r in d['rails']: block.append(LineString(r['p']).buffer(8))
-block = [g for g in block if not g.is_empty]; btree = STRtree(block); houses_only = STRtree([F[i].buffer(.5) for i in range(len(B)) if i not in gone and not F[i].is_empty])
+def keep_clear(gone):
+    block = [F[i].buffer(2) for i in range(len(B)) if i not in gone and not F[i].is_empty]; hard = []
+    for w in ways:
+        if w['bridge'] or w['tunnel']: continue
+        hard.append(LineString(w['p']).buffer((float(w['w']) or 2) / 2 + (1.5 if w['kind'] in STREET or w['kind'] == 'motorway' else .5), cap_style=2))
+    for r in d['sidewalks']:
+        if len(r[0]) > 2: hard.append(Polygon(r[0], r[1:]).buffer(0))
+    for k in ('water', 'lots'):
+        for q in d[k]: hard.append(Polygon(q['ring']).buffer(0))
+    for p in d['parks']: hard.append(Polygon(p['ring'], p.get('holes') or []).buffer(0))
+    for r in d['rails']: hard.append(LineString(r['p']).buffer(8))
+    hard = [g for g in hard if not g.is_empty]
+    return STRtree([g for g in block if not g.is_empty] + hard), STRtree([F[i] for i in range(len(B)) if i not in gone and not F[i].is_empty]), STRtree(hard)
 placed = []
-def free(g, tree=None, all_=True):
-    if not ride.contains(g): return False
-    t = tree or btree
-    if any(t.geometries[int(j)].intersects(g) for j in t.query(g)): return False
-    return not any(p.distance(g) < 3 for p in placed)
-
-raw = STRtree([F[i] for i in range(len(B)) if i not in gone and not F[i].is_empty])
-def tight(g):
-    """Room for a building that stands wall to wall with its neighbours, as the houses before it did."""
-    q = g.buffer(-.3)
-    return ride.contains(g) and not any(raw.geometries[int(j)].intersects(q) for j in raw.query(q)) and not any(p.intersects(q) for p in placed)
 def axes(h):
     """Along the street and away from it, turned to the walls of the house itself: streets bend, houses do not."""
     t, n = h['t'], h['n']; c = list(h['g'].minimum_rotated_rectangle.exterior.coords); best = t; bd = 0
@@ -125,51 +124,100 @@ def axes(h):
     t = best; m = (-t[1], t[0])
     if m[0] * n[0] + m[1] * n[1] < 0: m = (t[1], -t[0])
     return t, m
-
-def site(run):
-    """Where the building for these houses can stand: [(outline, the houses it replaces)]."""
+def frame(run):
     O = run[0]['g'].centroid; t, n = axes(run[0]); loc = lambda x, z: ((x - O.x) * t[0] + (z - O.y) * t[1], (x - O.x) * n[0] + (z - O.y) * n[1])
     pts = [loc(x, z) for h in run for x, z in h['g'].convex_hull.exterior.coords]; u0, u1 = min(p[0] for p in pts), max(p[0] for p in pts); v0, v1 = min(p[1] for p in pts), max(p[1] for p in pts)
-    rect = lambda a, b, c, e: Polygon([(O.x + u * t[0] + v * n[0], O.y + u * t[1] + v * n[1]) for u, v in ((a, c), (b, c), (b, e), (a, e))])
-    for e in (1.5, .75, 0):
-        want = min(24, max(v1 - v0, 15, 310 / (u1 - u0 + 2 * e)))
-        for depth in (want, want * .9, want * .8, max(v1 - v0, 12)):
-            g = rect(u0 - e, u1 + e, v0, v0 + depth)
-            if free(g): return [(g, run)]
-    for depth in (max(v1 - v0, 15), v1 - v0):
-        g = rect(u0, u1, v0, v0 + depth)
-        if tight(g): return [(g, run)]
-    if len(run) > 1: return [q for h in run for q in site([h])]
-    g = rect(u0, u1, v0, v1)                                   # as a last resort the house's own outline, squared
-    q = run[0]['g'].convex_hull
-    return [(q, run)] if ride.contains(q) and q.area > 60 else []
+    at = lambda u, v: (O.x + u * t[0] + v * n[0], O.y + u * t[1] + v * n[1]); rect = lambda a, b, c, e: Polygon([at(u, v) for u, v in ((a, c), (b, c), (b, e), (a, e))])
+    return u0, u1, v0, v1, at, rect
+def street_first(g, h):
+    """The corners of an outline, beginning with the side on the street."""
+    c = list(g.exterior.coords)[:-1]; O = h['g'].centroid; n = h['n']; N = len(c)
+    k0 = min(range(N), key=lambda k: ((c[k][0] + c[(k + 1) % N][0]) / 2 - O.x) * n[0] + ((c[k][1] + c[(k + 1) % N][1]) / 2 - O.y) * n[1] - .02 * math.hypot(c[(k + 1) % N][0] - c[k][0], c[(k + 1) % N][1] - c[k][1]))
+    return [[round(x, 2), round(z, 2)] for x, z in c[k0:] + c[:k0]]
+def record(id_, kind, ring, first, base, H, levels, colour, shops, hide=0, name='', lobby=0):
+    if Polygon(ring).exterior.is_ccw != Polygon(first['parts'][0]['r']).exterior.is_ccw: ring = [ring[0]] + ring[:0:-1]
+    return {'id': id_, 'lv': 0, 'name': name, 'kind': kind, 'seed': int(draw(first['id'], 'seed') * 65535), 'base': base, 'h': H, 'levels': levels, 'hide': hide, 'known': 0, 'style': 1, 'colour': colour, 'glass': None, 'roof': None,
+            'shopStreet': '', 'lobby': lobby, 'rail': '', 'material': '', 'shops': shops, 'parts': [{'r': ring, 'h': [], 'y': 0, 'p': [[H, 0, 0]], 'm': 0, 'n': 0, 'g': 0, 'w': None}]}
 
-new, out, kept, shop_n, homes_new, homes_old = [], set(), 0, 0, 0, 0
-for run0 in runs:
-  got = site(run0); kept += len(run0) - sum(len(r) for _, r in got)
-  for best, run in got:
-    t = axes(run[0])[0]; c = list(best.exterior.coords)[:-1]; O = run[0]['g'].centroid; n = run[0]['n']
-    k0 = min(range(len(c)), key=lambda k: ((c[k][0] + c[(k + 1) % len(c)][0]) / 2 - O.x) * n[0] + ((c[k][1] + c[(k + 1) % len(c)][1]) / 2 - O.y) * n[1] - .02 * math.hypot(c[(k + 1) % len(c)][0] - c[k][0], c[(k + 1) % len(c)][1] - c[k][1])); c = c[k0:] + c[:k0]   # the side on the street first
-    placed.append(best); main = any(h['main'] for h in run); close = min(h['ds'] for h in run) < 600; first = B[run[0]['i']]
-    levels = 4 if len(run) > 1 and (main or close) else 3; st = 1 if main else 1 + int(draw(first['id'], 'shop') * 100); shop = st <= SHOPS      # st: the ride shows these shops when its menu asks for at least this share (src/density.js)
-    H = round((GROUND_SHOP + (levels - 1) * STOREY if shop else levels * STOREY) + PARAPET, 2)
-    ring = [[round(x, 2), round(z, 2)] for x, z in c]; shops = []
+new, out, kept, shop_n, homes_new, homes_old, halls = [], set(), 0, 0, 0, 0, 0
+T = d['things']
+for k in ('bench', 'table', 'patio', 'rack'): T.setdefault(k, [])
+
+# ---------- the community halls and their squares
+taken = set()
+for s in order:
+    if halls >= HUBS: break
+    run = s['run']; ids = {h['i'] for h in run}
+    if ids & taken: continue
+    btree, raw, hard = keep_clear({h['i'] for h in going} | taken | ids)
+    u0, u1, v0, v1, at, rect = frame(run); W = u1 - u0; depth = min(20, max(v1 - v0, 15)); hall = rect(u0, u0 + W * .48, v0, v0 + depth)
+    if not ride.contains(hall) or any(btree.geometries[int(j)].intersects(hall) for j in btree.query(hall)) or any(p.distance(hall) < 3 for p in placed): continue
+    sq = rect(u0 - 1, u1 + 1, v0 - 7, v0 + depth + 2)
+    for j in hard.query(sq): sq = sq.difference(hard.geometries[int(j)])
+    for j in raw.query(sq): sq = sq.difference(raw.geometries[int(j)].buffer(1.5))
+    sq = sq.buffer(-.4).buffer(.4); sq = max(sq.geoms, key=lambda g: g.area) if sq.geom_type == 'MultiPolygon' else sq
+    if sq.is_empty or sq.area < 250: continue
+    first = B[run[0]['i']]; ring = street_first(hall, run[0]); e0, e1 = at(u0 + W * .48, v0 + depth * .3), at(u0 + W * .48, v0 + depth * .7)      # the cafe opens on the square
+    new.append(record('hall-' + first['id'], 'civic', ring, first, min(B[h['i']]['base'] for h in run), 9.2, 2, 0xb9a57e, [[round((e0[0] + e1[0]) / 2, 2), round((e0[1] + e1[1]) / 2, 2), 'cafe', '', '']], name='Community Hall', lobby=1))
+    d['parks'].append({'id': 'square-' + first['id'], 'kind': 'plaza', 'name': '', 'surface': 'paving_stones', 'sport': '', 'ring': [[round(x, 2), round(z, 2)] for x, z in list(sq.exterior.coords)[:-1]], 'holes': []})
+    inside = lambda u, v: sq.buffer(-1).contains(Point(at(u, v)))
+    x0 = u0 + W * .48
+    for j in range(4):                                             # tables before the cafe, benches round the square, tables at its back, racks at the street
+        u, v = x0 + 2.2, v0 + depth * (.25 + .17 * j)
+        if inside(u, v): T['patio'].append([round(at(u, v)[0], 2), round(at(u, v)[1], 2), 0])
+    for j in range(5):
+        u, v = x0 + 5 + (u1 - x0 - 6) * j / 4, v0 + depth
+        if inside(u, v): T['bench'].append([round(at(u, v)[0], 2), round(at(u, v)[1], 2), None, 1])
+    for j in range(3):
+        u, v = u1 - 1.5, v0 + depth * (.2 + .3 * j)
+        if inside(u, v): T['bench'].append([round(at(u, v)[0], 2), round(at(u, v)[1], 2), None, 1])
+    for j in range(3):
+        u, v = x0 + 7 + (u1 - x0 - 10) * j / 2, v0 + depth * .62
+        if inside(u, v): T['table'].append([round(at(u, v)[0], 2), round(at(u, v)[1], 2)])
+    for j in range(2):
+        u, v = x0 + 4 + j * 1.2, v0 - 2
+        if inside(u, v): T['rack'].append([round(at(u, v)[0], 2), round(at(u, v)[1], 2), 0, 'rack', ''])
+    placed.append(hall); taken |= ids; out |= ids; halls += 1; homes_old += 3; shop_n += 1
+going = [h for h in going if h['i'] not in taken]; gone = {h['i'] for h in going} | taken
+btree, raw, hard = keep_clear(gone)
+def free(g): return ride.contains(g) and not any(btree.geometries[int(j)].intersects(g) for j in btree.query(g)) and not any(p.distance(g) < 3 for p in placed)
+def tight(g):
+    """Room for a building that stands wall to wall with its neighbours, as the houses before it did."""
+    q = g.buffer(-.3)
+    return ride.contains(g) and not any(raw.geometries[int(j)].intersects(q) for j in raw.query(q)) and not any(p.intersects(q) for p in placed)
+
+# ---------- the apartment buildings, one on each lot
+going.sort(key=lambda h: h['at'])
+for h in going:
+    first = B[h['i']]; u0, u1, v0, v1, at, rect = frame([h]); W = u1 - u0; want = 150 + 60 * draw(first['id'], 'size'); best = None
+    for e in (.75, 0):
+        for a in (want, want * .9, 150):
+            depth = min(22, max(11, a / (W + 2 * e))); g = rect(u0 - e, u1 + e, v0, v0 + depth)
+            if free(g): best = g; break
+        if best: break
+    if not best:
+        for depth in (min(22, max(11, 150 / W)), v1 - v0):
+            g = rect(u0, u1, v0, v0 + depth)
+            if tight(g): best = g; break
+    if not best:
+        q = h['g'].convex_hull
+        if ride.contains(q) and q.area > 60: best = q
+    if not best: kept += 1; continue
+    placed.append(best); close = h['ds'] < 600
+    levels = 4 if draw(first['id'], 'high') < (.6 if h['main'] or close else .2) else 3; st = 1 if h['main'] else 1 + int(draw(first['id'], 'shop') * 100); shop = st <= SHOPS      # st: the ride shows these shops when its menu asks for at least this share (src/density.js)
+    H = round((GROUND_SHOP + (levels - 1) * STOREY if shop else levels * STOREY) + PARAPET, 2); ring = street_first(best, h); shops = []
     if shop:
         a, b = ring[0], ring[1]; L = math.hypot(b[0] - a[0], b[1] - a[1]); k = max(1, round(L / 8))
         for j in range(k):
             f = (j + .5) / k; shops.append([round(a[0] + (b[0] - a[0]) * f, 2), round(a[1] + (b[1] - a[1]) * f, 2), KINDS[int(draw(first['id'], 'kind%d' % j) * len(KINDS))], '', ''])
         shop_n += k
-    r = Polygon(ring); r1 = Polygon(first['parts'][0]['r'])
-    if (r.exterior.is_ccw) != (r1.exterior.is_ccw): ring = [ring[0]] + ring[:0:-1]
-    new.append({'id': 'infill-' + first['id'], 'lv': 0, 'name': '', 'kind': 'apartments', 'seed': int(draw(first['id'], 'seed') * 65535), 'base': min(B[h['i']]['base'] for h in run), 'h': H, 'levels': levels, 'hide': 100 + st if shop else 0, 'known': 0, 'style': 1,
-                'colour': BRICK[int(draw(first['id'], 'brick') * len(BRICK))], 'glass': None, 'roof': None, 'shopStreet': '', 'lobby': 0, 'rail': '', 'material': '', 'shops': shops,
-                'parts': [{'r': ring, 'h': [], 'y': 0, 'p': [[H, 0, 0]], 'm': 0, 'n': 0, 'g': 0, 'w': None}]})
-    out |= {h['i'] for h in run}; homes_old += len(run); homes_new += max(len(run) + 1, int(best.area * (levels - (1 if shop else 0)) * .8 / HOME))
+    new.append(record('infill-' + first['id'], 'apartments', ring, first, first['base'], H, levels, BRICK[int(draw(first['id'], 'brick') * len(BRICK))], shops, hide=100 + st if shop else 0))
+    out.add(h['i']); homes_old += 1; homes_new += min(8, max(2, max(1, round(best.area * .8 / HOME)) * (levels - (1 if shop else 0))))
 
 d['buildings'] = [b for i, b in enumerate(B) if i not in out] + new
 if placed:
     pt = STRtree(placed); d['trees'] = [q for q in d['trees'] if not any(placed[int(j)].distance(Point(q[0], q[1])) < 1.5 for j in pt.query(Point(q[0], q[1]).buffer(1.5)))]
 json.dump(d, open(DST, 'w'), separators=(',', ':'))
-S = dict(share=SHARE, shops=SHOPS, houses=len(houses), replaced=len(out), buildings=len(new), homesBefore=len(houses), homesAfter=len(houses) - homes_old + homes_new, shopUnits=shop_n, keptForLackOfRoom=kept)
+S = dict(share=SHARE, shops=SHOPS, houses=len(houses), replaced=len(out), buildings=len(new) - halls, halls=halls, homesBefore=len(houses), homesAfter=len(houses) - homes_old + homes_new, shopUnits=shop_n, keptForLackOfRoom=kept)
 print(json.dumps(S))
 if len(sys.argv) > 5: json.dump(S, open(sys.argv[5], 'w'))

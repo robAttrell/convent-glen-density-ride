@@ -5,7 +5,7 @@ const TYPES = { float32: Float32Array, uint32: Uint32Array, int32: Int32Array, u
 
 /** Opens a packed file: { head, get(name), lines(name) }. What the file doesn't hold is an empty list. onBytes hears how much of it has arrived, 0 to 1. */
 export async function openPack(url, onBytes, o) {
-  const res = await fetch(url, o); if (!res.ok) throw new Error(`${url}: ${res.status}`); let got = 0; const all = +res.headers.get('content-length'), count = new TransformStream({ transform(c, to) { got += c.length; if (all) onBytes?.(Math.min(1, got / all)); to.enqueue(c); } });
+  const res = await (typeof url === 'string' ? fetch(url, o) : url) /* or a file that was fetched another way: src/density.js */; if (!res.ok) throw new Error(`${url}: ${res.status}`); let got = 0; const all = +res.headers.get('content-length'), count = new TransformStream({ transform(c, to) { got += c.length; if (all) onBytes?.(Math.min(1, got / all)); to.enqueue(c); } });
   const buf = new Uint8Array(await new Response(res.body.pipeThrough(count).pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); if (String.fromCharCode(...buf.subarray(0, 4)) !== 'LDN2') throw new Error(`${url}: not a world file`);
   const hl = new DataView(buf.buffer).getUint32(4, true), head = JSON.parse(new TextDecoder().decode(buf.subarray(8, 8 + hl))); unshuffle(buf, head, 8 + hl);
   const get = k => { const q = head.sections[k]; return q ? new TYPES[q[0]](buf.buffer, 8 + hl + q[1], q[2]) : new Uint32Array(0); };

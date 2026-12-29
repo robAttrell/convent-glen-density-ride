@@ -8,6 +8,10 @@ const asked = n => page ? new RegExp(`[?&]${n}[=:](\\d+)`).exec(location.search)
 export const density = Math.max(0, Math.min(100, Math.round(+(asked('density') ?? k.density ?? 0) / 10) * 10)) || 0, shopShare = Math.max(0, Math.min(50, +(asked('shops') ?? k.shops ?? 15))) || 0;
 /** Where a file of the map lies: map.z, far.z and the blocks differ with the share, everything else is the same. */
 export const mapFile = f => `./data/${density ? `d${density}/` : ''}${f}`;
+/** A published copy keeps the files of one share in one: data/d<share>.z (next/tools/bundle-density.mjs), a table of { name: [from, length] } and then the files. Where there is none, each file is fetched by itself. */
+let bundle; const whole = () => bundle ??= !density ? Promise.resolve(null) : fetch(`./data/d${density}.z`).then(async r => { if (!r.ok) return null; const b = await r.arrayBuffer(); if (new TextDecoder().decode(new Uint8Array(b, 0, 4)) !== 'DNS1') return null; const n = new DataView(b).getUint32(4, true); return { b, at: 8 + n, files: JSON.parse(new TextDecoder().decode(new Uint8Array(b, 8, n))) }; }).catch(() => null);
+/** Fetches a file of the map: a Response, as fetch gives it. */
+export async function mapFetch(f, o) { const p = await whole(), q = p?.files[f]; return q ? new Response(new Uint8Array(p.b, p.at + q[0], q[1]), { headers: { 'content-length': String(q[1]) } }) : fetch(mapFile(f), o); }
 /** The shops of one block without those the menu did not ask for. A new building says in 'hide' from which share its shops open: 100 + share. */
 export function openShops(b) {
   const hide = b.get('hide'), all = b.get('shops'); let n = 0; for (let i = 0; i < all.length; i += 5) if (hide[all[i + 3]] >= 100 && hide[all[i + 3]] - 100 > shopShare) n++; if (!n) return b;

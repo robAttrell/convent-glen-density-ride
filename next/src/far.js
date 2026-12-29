@@ -1,5 +1,5 @@
 // The city from afar (data/far.z, cut by next/tools/split.mjs): plain houses and a coarse ground, there from the start and everywhere. Where a block of the real city stands (blocks.js), they make way.
-import { mapFile } from './density.js'; import * as THREE from 'three';
+import { mapFetch } from './density.js'; import * as THREE from 'three';
 import { openPack, U } from './data.js';
 import { land } from './land.js';
 import { phone } from './lean.js'; import { by } from './gentle.js';
@@ -13,7 +13,7 @@ export class Far {
   constructor(scene, blocks) { this.scene = scene; this.blocks = blocks; this.group = new THREE.Group(); this.group.name = 'far'; this.group.matrixAutoUpdate = false; scene.add(this.group); }
   /** Fetches it and builds it a piece at a time. rest: gives the browser a breath. */
   async load(rest) {
-    const P = await openPack(mapFile('far.z')), { bounds: [x0, z0, x1, z1], size } = P.head, bx = Math.floor(x0 / size), bz = Math.floor(z0 / size), nx = Math.ceil(x1 / size) - bx, nz = Math.ceil(z1 / size) - bz;
+    const P = await openPack(mapFetch('far.z')), { bounds: [x0, z0, x1, z1], size } = P.head, bx = Math.floor(x0 / size), bz = Math.floor(z0 / size), nx = Math.ceil(x1 / size) - bx, nz = Math.ceil(z1 / size) - bz;
     this.nx = nx; this.bx = bx; this.bz = bz; const up = this.up = new THREE.DataTexture(new Uint8Array(nx * nz), nx, nz, THREE.RedFormat); up.unpackAlignment = 1; for (const b of this.blocks.up) this.set(b, true); up.needsUpdate = true;
     this.u = { tUp: { value: up }, uGrid: { value: new THREE.Vector4(bx, bz, nx, size) }, uOrg: { value: new THREE.Vector2(x0, z0) }, uNight: U.uNight }; let t = performance.now(); const breathe = async () => { if (performance.now() - t > 8) { await rest(); t = performance.now(); } };
     await this.ground(P, breathe); await this.houses(P, breathe); this.blocks.far = this; for (const b of this.blocks.up) this.set(b, true); return this;
