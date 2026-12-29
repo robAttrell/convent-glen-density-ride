@@ -16,5 +16,7 @@ node next/tools/ice.mjs
 node next/tools/ground.mjs
 node next/tools/split.mjs "$ROOT/next/data/d$S"
 rm -f "$ROOT/next/data/d$S/ice.js"
+# the address book and the street features of this share (next/src/amenity.js)
+python3 next/tools/places.py "$C/wide/ottawa.json" "$ROOT/next/data/d$S/places.txt"
 # what every share comes to, for the menu: the ride reads next/data/density.json
 python3 -c "import json,glob; L=sorted((json.load(open(f)) for f in glob.glob('next/data/d*/summary.json')), key=lambda o: o['share']); json.dump(L, open('next/data/density.json', 'w'))"

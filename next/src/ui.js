@@ -72,7 +72,7 @@ export class UI {
 
   open(tab = this.tab) {
     this.tab = tab; const p = this.panel, A = this.A; p.classList.remove('off'); p.innerHTML = ''; const c = el('div', 'card', '', p); c.setAttribute('role', 'dialog'); c.setAttribute('aria-label', 'Menu'); const h = el('header', '', '<h2>Pedal Ottawa 3D</h2>', c), on = text('button', '', tr('Ride on', 'Continuer'), h); on.onclick = () => A.resume(); const n = el('nav', '', '', c);
-    for (const [k, t] of [['ride', tr('Ride', 'Balade')], ['jobs', tr('Deliveries', 'Livraisons')], ['sights', tr('Sights', 'Attraits')], ['album', 'Album'], ['keys', tr('Controls', 'Touches')], ['about', tr('Credits', 'Crédits')]]) { const b = text('button', '', t, n); b.setAttribute('aria-selected', k === tab); b.onclick = () => this.open(k); }
+    for (const [k, t] of [['ride', tr('Ride', 'Balade')], ['places', tr('Address book', 'Répertoire')], ['streets', tr('Streets', 'Rues')], ['album', 'Album'], ['keys', tr('Controls', 'Touches')], ['about', tr('Credits', 'Crédits')]]) { const b = text('button', '', t, n); b.setAttribute('aria-selected', k === tab); b.onclick = () => this.open(k); }
     this['tab_' + tab](el('section', '', '', c)); on.focus({ preventScroll: true });
   }
   tab_ride(q) {
@@ -91,6 +91,8 @@ export class UI {
     { const u = firstRide(); if (u) { const d = el('div', 'row', '', q); text('span', '', tr('First ride', 'Première balade'), d); text('button', '', tr('Open Slop Ottawa, the first ride', 'Ouvrir Slop Ottawa, la première balade'), d).onclick = () => { this.save(); location.href = u; }; } }
     const u = el('ul', 'stats', '', q), all = tr(' of ', ' sur '); for (const [b, t] of [[num(Math.max(0, s.metres) / 1000, 1), tr('km ridden', 'km parcourus')], [s.found.length + all + SIGHTS.length, tr('sights', 'attraits')], [Object.keys(s.album).length + all + ALBUM, tr('photographed', 'photographiés')], [Object.keys(s.medals).length + all + JOBS.length, tr('delivered', 'livrées')]]) { const li = el('li', '', '', u); text('b', '', String(b), li); li.append(t); }
   }
+  tab_places(q) { this.A.amen()?.book(q); }
+  tab_streets(q) { this.A.amen()?.streets(q); }
   tab_jobs(q) {
     const s = this.saved; if (!JOBS.length) { text('p', '', tr('There are no deliveries in Convent Glen North yet.', 'Il n’y a pas encore de livraisons à Convent Glen Nord.'), q); return; } text('p', '', tr('Pick a delivery and you start at the pick-up, with the goods on your front rack. The clock starts when you pedal.', 'Choisissez une livraison : vous partez du point de cueillette, la marchandise sur le porte-bagages. Le chrono démarre quand vous pédalez.'), q); const u = el('ul', 'jobs', '', q);
     for (const j of JOBS) { const m = s.medals[j.id], b = el('button', '', '', el('li', m ? 'm' + m : '', '', u)); text('b', '', named(j), b); text('span', '', tr(`${j.from[0]} to ${j.to[0]}`, `${j.from[1]} – ${j.to[1]}`), b); text('i', '', m ? `${['', 'Bronze', tr('Silver', 'Argent'), tr('Gold', 'Or')][m]}, ${clock(s.best[j.id])}` : tr('Not done yet', 'Pas encore faite'), b); b.onclick = () => this.A.job(j.id); }
