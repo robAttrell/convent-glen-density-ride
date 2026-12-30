@@ -1,117 +1,104 @@
-# Pedal Ottawa 3D
+# Convent Glen North: what-if density ride
 
-A bike ride through a 3D Ottawa in the browser, at 1:1 and on the real relief.
+A bike ride through Convent Glen North, a suburb in Orléans (Ottawa), in 3D in the browser. You ride the neighbourhood as it is mapped
+today, then move sliders to see what it could look like with gentle density: low-rise apartments in place of some houses, shops on the
+ground floor, community halls, more buses, better paths.
 
-**Ride it: https://etienne-lefebvre.github.io/pedal-ottawa-3d/** (a recent browser with WebGL 2, best on a computer). If it's slow, pick
-Medium or Low under Graphics in the menu.
+It is a model for conversation, not a plan. Everything the sliders add is invented and the ride says so wherever it names it.
 
-You start by bike at Elgin Street and Laurier Avenue. The map covers 52 km²: downtown, the Glebe, Hintonburg, Vanier, New Edinburgh, Carleton
-University and Hull across the river, with 874 km of streets and paths. There are 47 sights to find and photograph, 15 deliveries to ride, and
-the whole Rideau Canal to skate on in winter, from the locks to Dow's Lake and Hartwells. The page is in English and French.
+**Ride it:** https://robattrell.github.io/convent-glen-density-ride/ (a recent browser with WebGL 2; if it is slow, pick Medium or Low
+under Graphics in the menu). The page is in English and French.
 
-The ride runs on the engine of [Boris Bikes](https://github.com/terminum-labs/boris-bikes), a ride through London. Its light, walls,
-people, cars and sounds were changed for Ottawa's hills, streets, buildings and winter.
+## Where it came from
 
-Before it there was Slop Ottawa, a port of [Slop Geneva](https://github.com/emmanpi/slop-geneva) by emmanpi, itself based on
-[Slop Zürich](https://github.com/colorfield/slop-zurich) by colorfield and [Slop New York](https://github.com/mrdoob/slop-newyork) by
-mrdoob. It is archived in this repository ([FIRST_RIDE.md](FIRST_RIDE.md)), and you can still ride it: the menu has a link. More cities in [Slop Cities](https://github.com/zz85/slop-cities).
+This is a fork of **[Pedal Ottawa 3D](https://github.com/Etienne-Lefebvre/pedal-ottawa-3d)** by Etienne Lefebvre, a 1:1 bike ride through
+central Ottawa built from open data. All of the ride itself (the streets, relief, buildings, light, traffic, people, sound and the map
+pipeline) is that project's work, and it carries on from the projects before it:
 
-## Help build it
+- the engine is [Boris Bikes](https://github.com/terminum-labs/boris-bikes), a ride through London (MIT licence);
+- before that came Slop Ottawa, a port of [Slop Geneva](https://github.com/emmanpi/slop-geneva) by emmanpi, built on
+  [Slop Zürich](https://github.com/colorfield/slop-zurich) by colorfield and [Slop New York](https://github.com/mrdoob/slop-newyork) by mrdoob;
+- 3D by [three.js](https://threejs.org).
 
-You know a corner of Ottawa that looks wrong here, or a landmark that's missing? You can fix it yourself, even if you've never programmed.
-**[CONTRIBUTING.md](CONTRIBUTING.md)** explains every step, from making a GitHub account to sending in your change with Claude Code. To just report a
-mistake, [open an issue](https://github.com/Etienne-Lefebvre/pedal-ottawa-3d/issues/new).
+The idea of pointing the ride at Orléans comes from that project's own [ORLEANS_PROMPT.md](ORLEANS_PROMPT.md). Its original README, with
+everything about the Ottawa ride and its data, is kept as [PEDAL_OTTAWA_README.md](PEDAL_OTTAWA_README.md). None of those authors has any
+part in this fork or its what-if.
+
+The fork was made by [robAttrell](https://github.com/robAttrell), working with Claude Code (Anthropic), in December 2026.
+
+## What this fork adds
+
+**The map.** The same pipeline, pointed at Convent Glen North: about 2,900 detached houses plus townhouse rows, the streets around
+Jeanne d'Arc Boulevard, Orléans Boulevard, Fortune Drive and Voyageur Drive, parks, schools, churches and shops.
+
+**What if: apartments** (menu, Ride tab). A slider from 0 to 100 % replaces that share of the detached houses with small apartment
+buildings of three or four storeys and 4 to 8 homes each. At 10 %, 287 houses make way and the area goes from 2,865 homes to about
+4,200; the menu gives the numbers for each step. A second choice (None, Some, Many) opens shops on their ground floors. Community halls
+with a café and a paved square appear among them.
+
+**What if: getting about** (menu, Ride tab).
+- Buses: OC Transpo's real timetable for the lines through the map, or 2 to 15 times as many buses, evenly spaced.
+- Separate sliders for moving cars, parked cars, bikes and pedestrians, each from none to twice as many.
+- A speed limit for bikes on the widened pathways: 20 km/h as posted today, or 30, 40, 50.
+
+**Streets** (menu, Streets tab). Switches for the features of a walkable, bikeable street: clear signs for shops and community
+places, wayfinding fingerposts, wide sidewalks and asphalt multi-use paths with a yellow centre line, path lighting, raised crossings,
+bike parking.
+
+**Address book** (menu). Every service and community place on the map, by category and searchable, with "Guide me" directions
+while you ride.
+
+**Houses that look like the place.** Two-storey houses with brick below and siding above, garage doors and driveways, and townhouse
+rows, drawn after looking at street views of the neighbourhood. No street-view imagery is in this repository or in the ride.
 
 ## What is real and what isn't
 
-**From data:** streets with their widths and lanes, bridges and the relief, 43,208 buildings with their heights and roofs, trees,
-benches, bus stops, traffic signals, and the names of the shops. For riding: the pathways and bike lanes, what protects each lane from traffic, the
-railing along the canal and the other fences and walls, lamps by their kind, repair stations and water taps, and which paths are cleared in winter. OC Transpo's buses and the O-Train
-run on one weekday's timetable. The sun and the moon stand where they stand over Ottawa on that date and at that hour.
+**From data:** streets, pathways, relief, building outlines, trees, parks, the names and places of shops, churches and bus stops, and
+the bus timetable.
 
-**Modelled by hand:** Parliament's three blocks with the Peace Tower and the Library, the National War Memorial, the Château Laurier, the
-National Arts Centre, City Hall, the Bytown Museum, the Ottawa Locks and a few more. Outside the centre: the National Gallery with Maman, the
-museums of History, Nature and War, the Supreme Court, the Senate, Tabaret Hall, the Rogers Centre, the US Embassy, the Aberdeen Pavilion, the two stands of TD Place,
-Dow's Lake Pavilion, the dome of the Dominion Observatory, the gate of the Mint, the Corktown Footbridge, Ottawa Station and the O-Train's stations above ground,
-with the bike tunnel at uOttawa. Their outlines and heights are data. Their windows, ornaments, statues
-and ironwork are simplified, and follow openly licensed photographs listed in
-[tools/data/landmark-photos.md](tools/data/landmark-photos.md). Centre Block is shown as it was before its restoration began in 2019.
-24 churches have their measured towers and spires, with windows, doors and buttresses that are assumed.
+**Assumed:** how each house looks. Which houses have two storeys and which end the garage is at are drawn by lot, not surveyed. How busy
+streets, sidewalks and driveways are is a guess.
 
-**Looked up one by one:** the walls of 183 buildings on and near Elgin, Bank, Lisgar, Laurier, Rideau and Wellington, with the source of each in
-[js/known-walls.js](js/known-walls.js). They come from [Capital Modern](https://capitalmodern.ca/), a few other sites and, for 126 buildings,
-mostly on Elgin, Bank and Lisgar, from photographs on Wikimedia Commons.
+**Invented:** every apartment building, shop and hall of the what-if, the extra buses, the higher path speed limits, and every street
+feature the Streets tab draws. They exist nowhere and no one has proposed them.
 
-**Described after a photograph:** the walls of 2,737 buildings all over the map, each with its photograph in [js/seen-walls.js](js/seen-walls.js):
-surface, colour, storeys, windows, balconies and ground floor. 1,170 of them come from street photos on [KartaView](https://kartaview.org), 587 from
-Wikimedia Commons, 180 from Fotoshi ([list](tools/data/building-photos.md)), 104 from the City's Heritage Register and 696 from pages of landlords, sellers, builders, architects
-and newspapers and from public notices, of which some show a drawing, not a photo. 2,749 houses take their walls, porch and paint from the City of Ottawa's photograph of each in its
-Heritage Register ([js/heritage-houses.js](js/heritage-houses.js)), and 3,172 the kind of their roof, with dormers and bays
-([js/heritage-roofs.js](js/heritage-roofs.js)). For another 1,053 houses only the surface and its colour were read off a
-street photo ([js/seen-houses.js](js/seen-houses.js)).
-
-**Missing:** the City of Ottawa's lists end at the river. In Gatineau no sidewalk was measured, the kind of a tree isn't known, and no STO buses drive.
-
-**Assumed:** the walls of all other buildings. About 32,000 houses take the wall of a photographed house near them, drawn by lot, so that a street
-has its usual mix of brick, boards and plaster, but not each house its own. Larger buildings without a photograph follow from their kind, height and size.
-So do their balconies, cornices and what stands on the roofs. Doors and porches are on the side of the street in a building's address (38,219 of
-them have one in OpenStreetMap). The rooms and goods behind windows are made up, and so are the little stories of the deliveries. How busy the streets and parking lots are is a guess. Most trees
-away from the streets are on no list: the federal laser survey shows where they stand and how high they are, but their kind is a guess. A fence
-without a recorded kind is wire mesh. How a railing, a lamp or a bike lane's curb looks follows photographs of a few places, and is the same
-everywhere. How many people walk and ride on the pathways is a guess too. Snow and ice come and go on typical dates, and
-the skateway opens on the dates of its 2025 season. Beyond the edge of the map the land is only a backdrop.
-
-[ENGINE_PLAN.md](ENGINE_PLAN.md) lists more of these assumptions, and what still isn't right.
+An unofficial project, not affiliated with the City of Ottawa, OC Transpo or the Government of Canada.
 
 ## Run it
 
-You need [Node.js](https://nodejs.org/) 24 or newer and Git.
+Node 24 and Python 3.
 
-```sh
+```
 npm install
 node next/fetch-engine.mjs   # once: fetches the engine and three.js
 npm run serve                # then open http://127.0.0.1:8777/
-npm test
 ```
 
-The first ride: `npm run serve:first`, then http://127.0.0.1:8766/.
+`npm test` runs the original project's tests. 26 of them describe landmarks of central Ottawa that are not on this map, and fail.
 
-## Data
+Where the fork's own code is:
 
-| What | Source |
+| What | Where |
 | --- | --- |
-| Streets and their French names, building footprints, shops, parks, water, signals, the skateway and its stairs | OpenStreetMap, 25 December 2026 (UTC) |
-| Trees | The City of Ottawa's tree inventory, with species, for 35,580. OpenStreetMap for 12,142 more. Heights and widths measured in HRDEM for 35,520 of them |
-| Terrain | Natural Resources Canada, HRDEM Mosaic, 1 m bare-ground model averaged to 4 m |
-| Building and landmark heights | HRDEM Mosaic (surface minus ground), or the City of Ottawa's 3D Buildings LOD1 where that has no answer |
-| Roof shapes, wings and towers | OpenStreetMap's 3D parts for 16 buildings, corrected with HRDEM. Measured in HRDEM for 26,761 more |
-| Street widths | Measured between the City of Ottawa's sidewalk outlines for 2,517 streets and pieces of street. The others have the usual width of their kind |
-| Bridge heights | HRDEM Mosaic, 1 m surface model |
-| Bus lines, trips and stops | OC Transpo's timetable (GTFS) for Wednesday 13 January 2027 |
-| Usual temperatures | Environment and Climate Change Canada's 1991–2020 normals for the airport, as listed on [Wikipedia](https://en.wikipedia.org/wiki/Ottawa#Climate) |
+| Which area the map covers | `js/ottawa-frame.js`, `js/ottawa-area.js` |
+| Two-storey houses and driveways | `next/tools/suburb.py`, `next/src/facade/styles/suburb_house.js` |
+| The apartment infill and halls, with every assumption listed | `next/tools/infill.py` |
+| One map per density step | `next/tools/density.sh`, `next/src/density.js` |
+| Address book, signs, paths, lamps, crossings | `next/tools/places.py`, `next/src/amenity.js` |
+| Sliders for cars, bikes, pedestrians, path speed | `next/src/mix.js` |
+| Bus timetable and extra buses | `tools/fetch-ottawa-buses.py`, `next/src/buses.js` |
 
-There are 62,652 buildings on the map and in sight around it. The heights of 62,277 come from the federal survey, and of 109 from the City's model. One uses
-OpenStreetMap's height, 27 are estimated from their storeys, and 238 have a default.
+To publish a copy: `node next/build.mjs <folder>` then `node next/tools/bundle-density.mjs <folder>`. The `gh-pages` branch holds
+that build.
 
-The generated files are in the repository. To rebuild them, see the commands in [CLAUDE.md](CLAUDE.md) and [next/README.md](next/README.md).
+## Data and licences
 
-## Licence and credits
+- Streets, buildings, shops, parks and street furniture: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), Open Database License.
+- Trees, sidewalks and other city records: City of Ottawa, [Open Data Licence](https://open.ottawa.ca/pages/open-data-licence).
+- Bus timetable: OC Transpo GTFS, under the City of Ottawa's open data licence.
+- Relief and tree heights: Government of Canada, [Open Government Licence – Canada](https://open.canada.ca/en/open-government-licence-canada).
 
-The code is under the [MIT License](LICENSE).
+The full list, with textures, models and sounds, is in the ride's menu under Credits and in
+[PEDAL_OTTAWA_README.md](PEDAL_OTTAWA_README.md).
 
-The ride in [next/](next/README.md) runs on the engine of [Boris Bikes](https://github.com/terminum-labs/boris-bikes)
-by the Boris Bikes contributors, under the [MIT License](next/LICENSE-boris-bikes). They have no part in this project.
-The skies, surfaces, people and shop windows that come with it are credited in the ride's menu, under Credits.
-
-- © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), Open Database License (ODbL).
-- Contains information licensed under the [Open Government Licence – City of Ottawa](https://open.ottawa.ca/pages/open-data-licence).
-- Contains information licensed under the [Open Government Licence – Canada](https://open.canada.ca/en/open-government-licence-canada).
-- In the first ride, photos of asphalt, concrete, granite, stone and brick from [Poly Haven](https://polyhaven.com/license), CC0: `asphalt_04`,
-  `concrete_floor_worn_001`, `granite_tile`, `sandstone_blocks_05` and `red_bricks_04`.
-- In the first ride, photos of leaves, bark and grass from [ambientCG](https://docs.ambientcg.com/license/), CC0: `LeafSet002`, `010`, `014`, `016`, `019`, `023`
-  and `030`, `Bark001`, `003`, `012` and `014`, and `Grass004`.
-- In the first ride, the stars come from the catalogue of [d3-celestial](https://github.com/ofrohn/d3-celestial), © 2015 Olaf Frohn, BSD 3-Clause.
-  Its licence is in `js/stars.js`.
-
-This is an unofficial project, not affiliated with the City of Ottawa, OC Transpo, the National Capital Commission or the
-Government of Canada, and not endorsed by them.
+The code is under the MIT licence ([LICENSE](LICENSE)), as are Pedal Ottawa 3D, Boris Bikes and three.js.
