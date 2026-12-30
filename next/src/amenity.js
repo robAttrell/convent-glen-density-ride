@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { land, hump } from './land.js';
 import { hash } from './data.js';
+import { mix } from './mix.js';
 import { mapFetch, shopShare } from './density.js';
 import { tr, lang, metres } from './lang.js';
 import { TIMES } from './sky.js';
@@ -45,9 +46,12 @@ export class Amenity {
     this.hud(); this.labels(); for (const [k] of FEATURES) this.apply(k); return this;
   }
 
+  /** Whether a point lies on a widened pathway (the asphalt ribbons of make_wide). */
+  onPath(x, z) { if (!this.pg) { this.pg = new Map(); for (const [s, w, ...q] of this.D.paths) if (!s) for (let i = 0; i + 3 < q.length; i += 2) { const g = [q[i], q[i + 1], q[i + 2], q[i + 3], Math.max(4, w + 1) / 2 + .3]; for (let a = Math.floor((Math.min(g[0], g[2]) - 4) / 24); a <= Math.floor((Math.max(g[0], g[2]) + 4) / 24); a++) for (let b = Math.floor((Math.min(g[1], g[3]) - 4) / 24); b <= Math.floor((Math.max(g[1], g[3]) + 4) / 24); b++) { const k = a * 9973 + b; if (!this.pg.has(k)) this.pg.set(k, []); this.pg.get(k).push(g); } } }
+    for (const [ax, az, bx, bz, h] of this.pg.get(Math.floor(x / 24) * 9973 + Math.floor(z / 24)) || []) { const dx = bx - ax, dz = bz - az, f = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(x - ax - dx * f, z - az - dz * f) < h) return true; } return false; }
   /** Turns one street feature on or off. Each is built the first time it is wanted. */
   set(k, v) { this.S[k] = v ? 1 : 0; this.ui.save(); this.apply(k); }
-  apply(k) { const on = !!this.S[k]; if (k === 'nearby') { this.nearEl.classList.toggle('off', !on); return; } if (on && !this.parts[k]) { try { this.parts[k] = this['make_' + k](); this.root.add(this.parts[k]); } catch (e) { console.warn('amenity', k, e); } } if (this.parts[k]) this.parts[k].visible = on; this.t = 9; }
+  apply(k) { const on = !!this.S[k]; if (k === 'wide') mix.wide = on ? 1 : 0; if (k === 'nearby') { this.nearEl.classList.toggle('off', !on); return; } if (on && !this.parts[k]) { try { this.parts[k] = this['make_' + k](); this.root.add(this.parts[k]); } catch (e) { console.warn('amenity', k, e); } } if (this.parts[k]) this.parts[k].visible = on; this.t = 9; }
 
   // ---------- signs: the nearest places get a framed board on two posts by the street, with a picture of what they are
   make_signs() {
