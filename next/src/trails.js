@@ -2,6 +2,7 @@
 import { Grid } from './streets.js';
 import { KERB } from './ground.js';
 import { clamp, damp, angleTo, hash } from './data.js';
+import { pace } from './mix.js';
 
 export class Trails {
   constructor() { this.grid = new Grid(24); this.n = 0; }
@@ -35,7 +36,7 @@ export class Riders {
   }
   update(dt, B, cold, many) {
     const L = this.v, want = Math.round(many * (this.t.near(B.x, B.z, 60) ? 1 : .5)); for (let i = 0; i < (cold ? 120 : 2) && L.length < want; i++) this.spawn(B.x, B.z, cold ? 16 : 105); const P = this.x.people.cells;
-    for (let i = L.length - 1; i >= 0; i--) { const v = L[i], d = Math.hypot(v.x - B.x, v.z - B.z); if (d > 230 || L.length > want + 3) { L.splice(i, 1); continue; } const fx = Math.sin(v.yaw), fz = -Math.cos(v.yaw); let go = v.max, pull = 0;
+    for (let i = L.length - 1; i >= 0; i--) { const v = L[i], d = Math.hypot(v.x - B.x, v.z - B.z); if (d > 230 || L.length > want + 3) { L.splice(i, 1); continue; } const fx = Math.sin(v.yaw), fz = -Math.cos(v.yaw); let go = v.max * pace(), pull = 0;
       const mind = (x, z, sp, wide) => { const dx = x - v.x, dz = z - v.z, f = dx * fx + dz * fz, s = dx * -fz + dz * fx; if (f < .3 || f > 9 || Math.abs(s) > wide) return; pull += (s > 0 ? -1 : 1) * (1 - f / 9) * 1.3; if (f < 4.5) go = Math.min(go, Math.max(sp, .4 + f * .5)); };
       if (d < 90) { if ((B.up || 0) === v.up) mind(B.x, B.z, Math.max(0, this.x.bv || 0), 1.2); for (const o of L) if (o !== v) mind(o.x, o.z, o.v * Math.max(0, Math.cos(o.yaw - v.yaw)), .9); for (let k = 1; k < 8; k += 2) { const n = Math.floor((v.x + fx * k) / 2) * 7919 + Math.floor((v.z + fz * k) / 2); for (const o of P.get(n) || []) mind(o.x, o.z, o.v, .95); } }
       v.side = damp(v.side, clamp(pull, -1, 1) * Math.min(1.1, v.trail.half * .8), 2.4, dt); v.v = damp(v.v, go, go < v.v ? 3 : .8, dt); if (!this.t.go(v, v.v * dt) && d > 50) { L.splice(i, 1); continue; }

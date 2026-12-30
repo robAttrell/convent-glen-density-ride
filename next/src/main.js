@@ -1,6 +1,7 @@
 import { ahead, mapHere } from './net.js'; // first: it opens the zipped data for everybody else
 import { Amenity } from './amenity.js';
 import { choose, resumeAt } from './density.js';
+import { mix } from './mix.js';
 import * as THREE from 'three';
 import { U, clamp, damp, lerp } from './data.js'; import { MAP, GP as gp, SP as sp } from './map.js'; import { Blocks } from './blocks.js'; import { Far } from './far.js';
 import { makeTextures } from './textures.js';
@@ -153,7 +154,7 @@ function advance(sec, dt = 1 / 30, each) { dry = true; try { for (let i = Math.r
 function sim(dt) {
   const live = mode !== 'pause' && mode !== 'load' && mode !== 'photo'; if (live) { clock += dt; city_.tick(dt); } U.uTime.value = clock; const p = bike.pos;
   I.go = !!K.go || touch.on; I.brake = !!K.brake; I.brakeHeld = I.brake ? I.brakeHeld + dt : 0; I.sprint = !!K.sprint; I.skid = !!K.skid; I.back = !!K.back; I.steer = clamp((K.right ? 1 : 0) - (K.left ? 1 : 0) + touch.steer, -1, 1); if (fly && mode === 'ride') { I.go = I.hop = false; I.steer = 0; }
-  if (mode === 'ride') { bike.update(dt, I, bus); I.hop = false; if (traffic.hit(p, bike.v)) { if (bike.v > 2) sound.thud(.35); bike.v *= .3; } const [x0, z0, x1, z1] = ground.bounds; p.x = clamp(p.x, x0 + 6, x1 - 6); p.z = clamp(p.z, z0 + 6, z1 - 6); ground.keepIn(p); if (traffic.touch && bike.v > 1) bike.v *= Math.exp(-dt * 7); ui.saved.metres += Math.abs(bike.v) * dt; const n = game.update(dt, clock, !fly); if (n) ui.toast(n.title, n.text, n.note, n.long ? 9000 : 6500); ui.route = game.route; }
+  if (mode === 'ride') { bike.fast = mix.wide && mix.limit > 20 && amen?.onPath(p.x, p.z) ? mix.limit / 3.6 : 0; bike.update(dt, I, bus); I.hop = false; if (traffic.hit(p, bike.v)) { if (bike.v > 2) sound.thud(.35); bike.v *= .3; } const [x0, z0, x1, z1] = ground.bounds; p.x = clamp(p.x, x0 + 6, x1 - 6); p.z = clamp(p.z, z0 + 6, z1 - 6); ground.keepIn(p); if (traffic.touch && bike.v > 1) bike.v *= Math.exp(-dt * 7); ui.saved.metres += Math.abs(bike.v) * dt; const n = game.update(dt, clock, !fly); if (n) ui.toast(n.title, n.text, n.note, n.long ? 9000 : 6500); ui.route = game.route; }
   traffic.bf = bike.fwd(); traffic.bv = Math.abs(bike.v); if (live) traffic.update(dt, mode === 'still' ? camera.position : p, clock, mode !== 'aloft'); if (live) trains.update(dt, camera.position); ground.update(live ? dt : 0); if (live && mode !== 'still') life.update(dt, p.x, p.z, clock, mode === 'aloft', Math.abs(bike.v)); else if (mode === 'still') life.update(dt, camera.position.x, camera.position.z, clock, false, 0);
 }
 function render(raw, dt) {
