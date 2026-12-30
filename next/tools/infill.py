@@ -118,8 +118,10 @@ def keep_clear(gone):
         hard.append(LineString(w['p']).buffer((float(w['w']) or 2) / 2 + (1.5 if w['kind'] in STREET or w['kind'] == 'motorway' else .5), cap_style=2))
     for r in d['sidewalks']:
         if len(r[0]) > 2: hard.append(Polygon(r[0], r[1:]).buffer(0))
+    away = {B[i]['id'] for i in gone}                              # a house that goes takes its driveway with it (suburb.py)
     for k in ('water', 'lots'):
-        for q in d[k]: hard.append(Polygon(q['ring']).buffer(0))
+        for q in d[k]:
+            if q.get('house') not in away or q.get('house') is None: hard.append(Polygon(q['ring']).buffer(0))
     for p in d['parks']: hard.append(Polygon(p['ring'], p.get('holes') or []).buffer(0))
     for r in d['rails']: hard.append(LineString(r['p']).buffer(8))
     hard = [g for g in hard if not g.is_empty]
