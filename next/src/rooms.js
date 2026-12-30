@@ -19,14 +19,16 @@ const LIGHT = new THREE.Vector3(.35, .85, .4).normalize(), C = new THREE.Color()
 
 /** Gathers boxes and rounds, each painted one colour and shaded by which way its faces look, since no lamp lights them. */
 class Kit {
-  constructor() { this.g = []; this.solid = []; }
+  constructor() { this.g = []; this.solid = []; this.seats = []; this.who = []; }
+  /** Somebody stands here, facing compass bearing yaw. up: on a stage or a treadmill. seat: sits, this high. */
+  person(x, z, yaw, role = 'guest', up = 0, seat = 0) { this.who.push({ x, z, yaw, role, up, seat }); }
   add(geo, col, lit = 0) { const g = geo.index ? geo.toNonIndexed() : geo, n = g.attributes.normal, a = new Float32Array(n.count * 3); C.set(col); for (let i = 0; i < n.count; i++) { const s = lit ? 1 : .62 + .38 * Math.max(0, n.getX(i) * LIGHT.x + n.getY(i) * LIGHT.y + n.getZ(i) * LIGHT.z) + (n.getY(i) < -.5 ? -.12 : 0); a[i * 3] = C.r * s; a[i * 3 + 1] = C.g * s; a[i * 3 + 2] = C.b * s; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); this.g.push(g); }
   /** A box by its size and the middle of its foot. block: one cannot walk through it. */
   box(w, h, d, col, x, y, z, block = false, lit = 0) { this.add(new THREE.BoxGeometry(w, h, d).translate(x, y + h / 2, z), col, lit); if (block) this.solid.push([x - w / 2, z - d / 2, x + w / 2, z + d / 2]); }
   cyl(r, h, col, x, y, z, block = false, r2 = r) { this.add(new THREE.CylinderGeometry(r2, r, h, 14).translate(x, y + h / 2, z), col); if (block) this.solid.push([x - r, z - r, x + r, z + r]); }
   ball(r, col, x, y, z) { this.add(new THREE.SphereGeometry(r, 12, 8).translate(x, y, z), col); }
   /** A chair that faces compass bearing a (0: towards -z), its back behind it. */
-  chair(x, z, a, col = 0x6b4a2f, h = .45) { const put = (g, c) => this.add(g.rotateY(-a).translate(x, 0, z), c); put(new THREE.BoxGeometry(.42, .05, .42).translate(0, h - .025, 0), col); for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) put(new THREE.BoxGeometry(.04, h - .05, .04).translate(i * .18, (h - .05) / 2, j * .18), 0x3a3a3a); put(new THREE.BoxGeometry(.42, .42, .05).translate(0, h + .24, .2), col); }
+  chair(x, z, a, col = 0x6b4a2f, h = .45) { const put = (g, c) => this.add(g.rotateY(-a).translate(x, 0, z), c); put(new THREE.BoxGeometry(.42, .05, .42).translate(0, h - .025, 0), col); for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) put(new THREE.BoxGeometry(.04, h - .05, .04).translate(i * .18, (h - .05) / 2, j * .18), 0x3a3a3a); put(new THREE.BoxGeometry(.42, .42, .05).translate(0, h + .24, .2), col); this.seats.push({ x, z, yaw: a, role: 'guest', up: 0, seat: h }); }
   table(x, z, r = .45, col = 0xb98a55) { this.cyl(r, .04, col, x, .72, z); this.cyl(.05, .72, 0x444444, x, 0, z, false); this.cyl(.22, .03, 0x444444, x, 0, z); this.solid.push([x - r * .7, z - r * .7, x + r * .7, z + r * .7]); }
   desk(w, d, x, z, col = 0xb98a55, h = .74) { this.box(w, .05, d, col, x, h - .05, z, true); for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) this.box(.05, h - .05, .05, 0x555555, x + i * (w / 2 - .06), 0, z + j * (d / 2 - .06)); }
   plant(x, z) { this.cyl(.2, .4, 0x8a5a3c, x, 0, z, true, .26); this.ball(.42, 0x3f7d3a, x, .85, z); this.ball(.3, 0x4f9547, x + .15, 1.2, z - .05); }
@@ -94,6 +96,59 @@ const FILL = {
     K.desk(3, 1, 0, .8, 0xe9e4d8, .9); for (let i = 0; i < 3; i++) K.box(.55, .35, .4, BRIGHT[i + 1], -1 + i, .9, .8); for (let i = 0; i < 4; i++) K.chair(W / 2 - .45, -1 + i * .7, Math.PI / 2, 0x4f8fa8);
   },
 };
+
+/** What makes a room look used: the people in it (staff where they work, others where they would stand; some of the chairs are taken too), and the small things. */
+const MORE = {
+  cafe(K, W, D, H, s, p, G) {
+    K.person(-1.6, -D / 2 + .95, Math.PI, 'staff'); K.person(.3, -D / 2 + .95, Math.PI, 'staff'); K.person(-1.2, -D / 2 + 2.6, 0); K.person(-.9, -D / 2 + 3.5, .2);
+    K.box(.6, .5, .45, 0xb8bcc0, .2, 1.1, -D / 2 + 1.5); K.cyl(.05, .1, 0x222222, .05, 1.1, -D / 2 + 1.85); K.cyl(.05, .1, 0x222222, .35, 1.1, -D / 2 + 1.85); for (let i = 0; i < 6; i++) { K.box(.16, .07, .13, [0xc98a3c, 0xe2c08a, 0x7a4a2a][i % 3], -3.15 + i * .22, 1.13, -D / 2 + 1.55); K.cyl(.07, .06, [0xe8c9a0, 0xd96b8a, 0xf2efe6][i % 3], -3.15 + i * .22, 1.3, -D / 2 + 1.7); } K.box(1.5, .02, .5, 0xffffff, -2.6, 1.28, -D / 2 + 1.6);
+    for (const [x, z] of [[-3, .2], [-.6, .6], [2, .1], [3.4, 2.2], [-2.6, 2.4]]) { K.cyl(.045, .08, 0xffffff, x + .14, .76, z + .08); K.cyl(.11, .012, 0xf2efe6, x - .12, .76, z - .1); K.cyl(.04, .07, 0xffffff, x - .2, .76, z + .16); K.box(.012, .9, .012, 0x222222, x, H - .9, z); K.cyl(.2, .22, 0x2b2b2b, x, H - 1.1, z, false, .06); }
+    for (let i = 0; i < 3; i++) K.box(.04, .55, .75, BRIGHT[(i + s) % 5], -W / 2 + .03, 1.35, -1.6 + i * 1.3, false, 1); K.box(.5, .9, .35, 0x3a3a3a, W / 2 - .4, 0, -D / 2 + 1.2, true); for (let i = 0; i < 4; i++) K.cyl(.05, .12, 0xffffff, W / 2 - .52 + (i % 2) * .22, .9, -D / 2 + 1.1 + Math.floor(i / 2) * .2);
+    const m = board([[tr('Today', 'Aujourd’hui'), 110], [tr('Coffee · Tea · Latte', 'Café · Thé · Latté'), 78, 500], [tr('Soup · Sandwich · Muffin', 'Soupe · Sandwich · Muffin'), 78, 500]], 2.9, .85, '#23302b', '#f4efe0'); m.position.set(2.9, 1.95, -D / 2 + .12); G.add(m);
+  },
+  shop(K, W, D, H, s) {
+    K.person(3.6, D / 2 - 1.25, 0, 'staff'); K.person(3.5, D / 2 - 2.85, Math.PI); K.person(-2.75, -2, -Math.PI / 2); K.person(2.25, -.2, Math.PI / 2); K.person(-.25, -3, Math.PI / 2); K.person(-2.6, 1.2, .4);
+    for (const x of [-2.75, -.25, 2.25]) { K.box(1.1, .32, .04, 0x1f5a9c, x, H - 1, -1, false, 1); K.box(.012, .7, .012, 0x777777, x - .4, H - .7, -1); K.box(.012, .7, .012, 0x777777, x + .4, H - .7, -1); }
+    K.box(.55, .5, .85, 0x9aa0a6, 2.25, .32, 1.1, true); K.box(.55, .04, .04, 0x555555, 2.25, .95, 1.55); for (const i of [-1, 1]) for (const j of [-1, 1]) K.cyl(.05, .3, 0x333333, 2.25 + i * .22, 0, 1.1 + j * .35); for (let i = 0; i < 4; i++) K.box(.2, .2, .2, GOODS[(i * 3 + s) % GOODS.length], 2.1 + (i % 2) * .26, .82, .9 + Math.floor(i / 2) * .3);
+    K.box(3.4, .45, .04, 0x2e9e5b, 0, 2.55, -D / 2 + .06, false, 1); K.box(.4, .28, .3, GOODS[1], 3.9, .95, D / 2 - 2); K.box(.25, .32, .2, 0xf2efe6, 4.4, .97, D / 2 - 2.1); for (let i = 0; i < 5; i++) K.box(.12, .1, .12, GOODS[(i + 2) % GOODS.length], 2.7 + i * .15, .95, D / 2 - 2.25);
+  },
+  clinic(K, W, D) {
+    K.person(2, -D / 2 + 1.45, Math.PI, 'staff'); K.person(1.7, -D / 2 + 3.1, 0); K.person(-1, -.6, 2.2);
+    K.cyl(.16, .95, 0xe9eef0, -W / 2 + .4, 0, -D / 2 + .5, true); K.cyl(.14, .36, 0x9fd0ea, -W / 2 + .4, .95, -D / 2 + .5); for (let i = 0; i < 3; i++) K.box(.04, .8, .58, [0xbfe0f7, 0xf7e27a, 0xc8e6c9][i], W / 2 - .03, 1.25, -.8 + i * .9, false, 1); K.box(.9, .02, .6, 0xf2efe6, 1.2, 1.1, -D / 2 + 2.2); K.cyl(.04, .14, 0x2f7fa8, 3.3, 1.1, -D / 2 + 2.2);
+    for (let i = 0; i < 5; i++) K.box(.22, .22, .22, BRIGHT[i], 3.2 + (i % 3) * .3, Math.floor(i / 3) * .22, 2.4 + (i % 2) * .3); K.cyl(.9, .02, 0xf2b134, 3.5, 0, 2.6);
+  },
+  hall(K, W, D, H, s, p) {
+    K.person(-2.4, -D / 2 + 2.05, Math.PI, 'speaker', .6); if (p.kind === 'worship') return; K.person(W / 2 - 1.55, 1.2, Math.PI / 2, 'staff'); K.person(W / 2 - 1.6, 2.3, Math.PI / 2); K.person(-5.2, 6.1, Math.PI / 2); K.person(-4.2, 6.2, -Math.PI / 2); K.person(5.4, 7.6, -.6); K.person(.5, 8.4, 0);
+    K.box(1.5, 1.1, .6, 0x1e1e1e, 4.3, .6, -D / 2 + 1.1); K.box(1.3, .05, .3, 0xf2efe6, 4.3, 1.5, -D / 2 + 1.4); K.cyl(.03, 1.7, 0x555555, -W / 2 + .5, 0, D / 2 - .6, true); for (let i = 0; i < 5; i++) K.box(.3, .7, .12, [0x2e4a7a, 0x7a2e3a, 0x333a44, 0x5d7a4a, 0xb9b09a][i], -W / 2 + .5 + Math.sin(i * 1.3) * .2, .95, D / 2 - .6 + Math.cos(i * 1.3) * .2);
+    for (let i = 0; i < 6; i++) K.box(.24, .16, .24, 0xf2efe6, W / 2 - .8, .76, 2.5 + (i % 3) * .28); K.box(.7, .5, .5, 0x4f8fa8, W / 2 - .7, 0, 4.2, true); K.box(1.6, .9, .5, 0x8a5a3c, -W / 2 + .4, 0, 5.5, true);
+  },
+  library(K, W, D) {
+    K.person(2.6, D / 2 - 3.4, Math.PI, 'staff'); K.person(2.3, D / 2 - 1.8, 0); K.person(-2.1, -1.8, -Math.PI / 2); K.person(.1, -2.6, Math.PI / 2); K.person(-3.5, D / 2 - 3.4, 2.6);
+    K.box(.5, .8, .9, 0x8a8f94, .3, 0, 2, true); for (let i = 0; i < 6; i++) K.box(.06, .26, .18, BOOKS[i % BOOKS.length], .18 + (i % 3) * .1, .8, 1.75 + Math.floor(i / 3) * .4); for (const z of [-2.8, .2]) { K.box(.42, .3, .04, 0x222222, 3.9, .74, z); K.box(.3, .02, .2, 0x8a8f94, 3.9, .74, z + .25); for (let i = 0; i < 3; i++) K.box(.2, .04, .28, BOOKS[(i + 2) % BOOKS.length], 4.6, .74 + i * .04, z); }
+    K.ball(.2, 0x2f7fa8, 3.5, 1.25, D / 2 - 2.6); K.cyl(.03, .1, 0x8a6a2e, 3.5, 1, D / 2 - 2.6); for (let i = 0; i < 4; i++) K.box(.25, .05, .3, BRIGHT[i], -3.8 + i * .3, .02, D / 2 - 2.4 + (i % 2) * .3);
+  },
+  gym(K, W, D) {
+    K.person(-4.5, -D / 2 + 2.1, 0, 'guest', .22); K.person(-1.5, -D / 2 + 2.1, 0, 'guest', .22); K.person(-4.4, 1.4, Math.PI / 2); K.person(-2, 3.6, -.4); K.person(3.2, 2.6, .3); K.desk(1.6, .6, -4.4, D / 2 - 1.4, 0x3d4f5e, 1); K.person(-4.4, D / 2 - .7, 0, 'staff');
+    for (let i = 0; i < 7; i++) K.box(.45, 1.9, .45, [0x2f5d8a, 0x3d4f5e][i % 2], W / 2 - .3, 0, -1.4 + i * .47, true); K.cyl(.18, .9, 0xb8bcc0, W / 2 - .5, 0, 3.2, true); for (let i = 0; i < 3; i++) K.box(.5, .1, .3, 0xf2efe6, -3.9 + i * .18, 1 + i * .1, D / 2 - 1.5); K.box(.34, .34, .03, 0xffffff, 0, 3, -D / 2 + .09, false, 1);
+  },
+  class(K, W, D, H, s, p) {
+    K.person(1.6, -D / 2 + 1, Math.PI, 'staff'); const small = p.kind !== 'cowork'; if (small) K.person(3.2, 2.2, -1); for (const [x, z] of [[-2.6, -1.4], [0, -1.4], [2.6, -1.4], [-2.6, 1], [0, 1], [2.6, 1]]) { K.box(.26, .34, .16, BRIGHT[Math.floor(hash(s + x, z + 3) * 5)], x + .8, 0, z + .5); K.box(.3, .02, .22, 0xffffff, x - .2, small ? .525 : .745, z - .1); K.cyl(.035, .1, BRIGHT[Math.floor(hash(s + z, x + 5) * 5)], x + .4, small ? .52 : .74, z - .2); }
+    for (let i = 0; i < 10; i++) K.box(.04, .3, .3, BRIGHT[i % 5], W / 2 - .03, 2.2, -3.2 + i * .68, false, 1);
+  },
+  counter(K, W, D) {
+    for (const i of [0, 1]) K.person(-2.5 + i * 2.5, -D / 2 + 1.2, Math.PI, 'staff'); K.person(0, -D / 2 + 2.95, 0); K.person(.05, .25, 0); K.person(-.1, 1.25, .15); K.person(-2.5, -D / 2 + 2.95, 0); K.person(-W / 2 + 1, 2.25, 0);
+    for (let i = 0; i < 3; i++) K.box(.04, .8, .58, [0xbfe0f7, 0xf7e27a, 0xf7c1c1][i], -W / 2 + .03, 1.4, -2 + i * .9, false, 1); for (let i = 0; i < 4; i++) K.box(.16, .02, .22, 0xffffff, -W / 2 + .6 + i * .22, 1, 1.6); K.cyl(.02, .14, 0x2f7fa8, -W / 2 + 1.5, 1, 1.5); K.box(.34, .34, .03, 0xffffff, 2.5, 2.5, -D / 2 + .05, false, 1);
+  },
+  salon(K, W, D) {
+    for (const i of [0, 2]) { const z = -2.3 + i * 1.5; K.person(-W / 2 + 1.3, z, -Math.PI / 2, 'guest', 0, .56); K.person(-W / 2 + 2, z + .1, -Math.PI / 2, 'staff'); } K.person(2.6, D / 2 - 2.9, Math.PI, 'staff'); for (const z of [-1.9, -.8]) K.person(W / 2 - .5, z, -Math.PI / 2, 'guest', 0, .45);
+    for (let i = 0; i < 4; i++) { const z = -2.3 + i * 1.5; for (let k = 0; k < 3; k++) K.cyl(.035, .14, [0xd96b8a, 0xf2efe6, 0x2f7fa8][k], -W / 2 + .22, .9, z - .3 + k * .15); } K.box(.3, .25, .3, 0xf2efe6, 2.2, 1.05, D / 2 - 2.2); for (let i = 0; i < 3; i++) K.box(.2, .02, .28, BRIGHT[i], W / 2 - .35, .46, .2 + i * .01 - i * .3);
+  },
+  laundry(K, W, D) {
+    K.person(0, 1.75, 0); K.person(-1.7, -D / 2 + 1.5, 0); K.person(2.2, -D / 2 + 1.6, .3);
+    for (let i = 0; i < 3; i++) { const x = -3 + i * 1.6; K.box(.55, .34, .42, 0xdfe5e8, x, 0, -D / 2 + 1.3, true); K.ball(.2, BRIGHT[i], x - .08, .4, -D / 2 + 1.3); K.ball(.17, BRIGHT[i + 2], x + .12, .42, -D / 2 + 1.25); } K.box(.8, 1.8, .6, 0x2f5d8a, W / 2 - .5, 0, 2.8, true); K.box(.04, .9, .4, 0xbfe0f7, W / 2 - .92, .7, 2.8, false, 1); for (let i = 0; i < 4; i++) K.box(.35, .04, .3, [0xffffff, 0xbfe0f7, 0xf7c1c1, 0xf7e27a][i], -.9 + i * .1, .9 + i * .04, .7);
+  },
+};
+const TAKEN = { cafe: .5, hall: .5, clinic: .5, library: .6, class: .5, laundry: .5 };
 const LOOKS = { cafe: [0x9a7a5a, 0xf3ead8], shop: [0xcfd2d0, 0xf4f4f0], clinic: [0xc9d6d8, 0xf2f6f6], hall: [0xb08d5e, 0xf1ead9], library: [0x7d8a6a, 0xf1ecdf], gym: [0x4a5058, 0xe6eaee], class: [0xc7b58f, 0xf7f1dd], counter: [0xb9b3a6, 0xeef0ee], salon: [0xa89a8c, 0xf4ece6], laundry: [0xb7c3c9, 0xf1f6f8] };
 
 /** Builds the room of a place. Returns { group, y, w, d, start: [x, z], keep(p), dispose() }; x and z are counted from the middle of the floor, the door is in the middle of the wall at +z. */
@@ -103,11 +158,13 @@ export function build(p, title, sub, at, y) {
   for (const z of [-D / 2 + .03, D / 2 - .03]) K.box(W, .12, .04, 0x8a8478, 0, 0, z); for (const x of [-W / 2 + .03, W / 2 - .03]) K.box(.04, .12, D, 0x8a8478, x, 0, 0);
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j += 2) K.box(1.2, .04, .5, 0xffffff, i * W / 3.2, H - .05, j * D / 4, false, 1); // lamps in the ceiling
   K.box(1.1, 2.15, .06, 0x5a4634, 0, 0, D / 2 - .03); K.box(.08, .04, .08, 0xb8963a, .4, 1.02, D / 2 - .08); K.box(.9, .22, .04, 0x2e9e5b, 0, 2.25, D / 2 - .04, false, 1); // the door out, and its green sign
-  FILL[type](K, W, D, H, s, p); G.add(K.mesh());
+  FILL[type](K, W, D, H, s, p); const chairs = K.seats.filter((c, i) => hash(s + i * 13, 77) < (TAKEN[type] || 0)); MORE[type]?.(K, W, D, H, s, p, G);
+  K.box(1.4, .015, .8, 0x4a4a48, 0, 0, D / 2 - .6); K.cyl(.16, .5, 0x555b61, 1.2, 0, D / 2 - .35, true); K.cyl(.07, .42, 0xc0392b, -1, .3, D / 2 - .12); K.box(.34, .34, .03, 0xffffff, -W / 2 + 1.2, H - .75, -D / 2 + .05, false, 1); K.box(.02, .13, .035, 0x222222, -W / 2 + 1.2, H - .59, -D / 2 + .06); K.box(.1, .02, .035, 0x222222, -W / 2 + 1.25, H - .59, -D / 2 + .06); // a mat, a bin, an extinguisher, a clock
+  const who = [...K.who, ...chairs].slice(0, 26).map(c => ({ ...c, x: c.x + at[0], z: c.z + at[1] })); G.add(K.mesh());
   const ww = Math.min(2.6, W / 2 - 1.6); for (const k of [-1, 1]) { const w = pane(ww, 1.5); w.position.set(k * (.9 + ww / 2 + .4), 1.65, D / 2 - .01); w.rotation.y = Math.PI; G.add(w); }
   const sign = board([[title, 120], [sub, 62, 500, .9], [tr('An invented interior', 'Un intérieur inventé'), 40, 400, .7]], Math.min(W - 3, 5.2), 1.25); if (type === 'hall') { sign.position.set(W / 2 - .01, 2.6, -3); sign.rotation.y = -Math.PI / 2; } else if (type === 'salon' || type === 'counter' || type === 'gym' || type === 'class') { sign.position.set(W / 2 - .01, 2.1, 0); sign.rotation.y = -Math.PI / 2; } else { sign.position.set(-W / 2 + .01, 2.3, 1.6); sign.rotation.y = Math.PI / 2; sign.scale.setScalar(.7); } G.add(sign);
   const solid = K.solid, R = .32;
-  return { group: G, type, y, w: W, d: D, start: [at[0], at[1] + D / 2 - 1.3],
+  return { group: G, type, y, w: W, d: D, who, start: [at[0], at[1] + D / 2 - 1.3],
     keep(q) { let x = q.x - at[0], z = q.z - at[1]; for (let n = 0; n < 2; n++) { x = Math.max(-W / 2 + R, Math.min(W / 2 - R, x)); z = Math.max(-D / 2 + R, Math.min(D / 2 - R, z)); for (const [a, b, c, d] of solid) { if (x <= a - R || x >= c + R || z <= b - R || z >= d + R) continue; const l = x - (a - R), r = c + R - x, u = z - (b - R), dn = d + R - z, m = Math.min(l, r, u, dn); if (m === l) x = a - R; else if (m === r) x = c + R; else if (m === u) z = b - R; else z = d + R; } } q.x = x + at[0]; q.z = z + at[1]; },
     dispose() { G.traverse(o => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); }); G.removeFromParent(); } };
 }
