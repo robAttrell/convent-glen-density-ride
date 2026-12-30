@@ -36,6 +36,11 @@ buildings of three or four storeys and 4 to 8 homes each. At 10 %, 287 houses ma
 4,200; the menu gives the numbers for each step. A second choice (None, Some, Many) opens shops on their ground floors. Community halls
 with a café and a paved square appear among them.
 
+**Everything a short walk away.** The new shops come in 36 kinds, from grocery, pharmacy, clinic, bank and hardware store to daycare,
+library branch, bike shop and vet. Each new shop takes the kind that is most missing where it stands. The address book opens with a
+village test for the spot you are at: which of 26 everyday needs are within a 15 minute walk. The test follows
+[the village test of The New Orléans](https://theneworleans.ca/villagetest/).
+
 **What if: getting about** (menu, Ride tab).
 - Buses: OC Transpo's real timetable for the lines through the map, or 2 to 15 times as many buses, evenly spaced.
 - Separate sliders for moving cars, parked cars, bikes and pedestrians, each from none to twice as many.
