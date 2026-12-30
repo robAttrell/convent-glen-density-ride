@@ -53,3 +53,5 @@
 .card .test li.no { opacity: .8; }
 .card .test li span { opacity: .65; font-size: .9em; }
 @media (max-width: 560px) { .card .test ul { columns: 1; } }
+
+.card .test select { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(0, 0, 0, .25); background: #fff; color: #111; max-width: 60%; }
