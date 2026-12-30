@@ -31,7 +31,7 @@ const MINE = 'pedal-ottawa-my-places', OWN = { cafe: 2, restaurant: 2, fast_food
 const NEAR = 1200 / 1.25; // a 15 minute walk at 80 m a minute, as the crow flies: the streets are taken to be a quarter longer
 const kind = k => KINDS[k] ? tr(...KINDS[k]) : (k[0].toUpperCase() + k.slice(1)).replaceAll('_', ' ');
 /** What a place is called: its own name, or what it is. */
-export const title = p => p.name || kind(p.kind);
+export const title = p => p.name || kind(p.kind), kindName = kind;
 const FONT = '"Archivo Narrow", "Arial Narrow", Arial, sans-serif', WALK = 80, RIDE = 250; // metres a minute on foot and on the bike
 const mins = (d, v) => Math.max(1, Math.round(d / v)) + ' min';
 const el = (t, c, p, s) => { const e = document.createElement(t); if (c) e.className = c; if (s !== undefined) e.textContent = s; p?.append(e); return e; };

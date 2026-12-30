@@ -1,0 +1,103 @@
+// Off the bike: walking, asking people where they are going, and going into places.
+// What is real here: where the places are and what they are (the address book), and how far apart they are. Everything else is
+// invented and says so on screen: nobody knows where the people of Convent Glen walk, so each passer-by is given a trip between two
+// places of the address book (or home), never longer than a 15 minute walk (1,200 m at 80 m a minute, streets taken to be a quarter
+// longer than the straight line, as in the village test of src/amenity.js). The rooms are in src/rooms.js.
+import { clamp, damp, hash, angleTo } from './data.js';
+import { land, level } from './land.js';
+import { levelAt } from './deck.js';
+import { streetAt } from './kit.js';
+import { LOOK } from './light/finish.js';
+import { tr, metres } from './lang.js';
+import { title, kindName, CATS } from './amenity.js';
+import { roomOf, build } from './rooms.js';
+
+const WALK = 80, LONGEST = 1200, BEND = 1.25, REACH = LONGEST / BEND, DEEP = -60;
+const mins = m => Math.max(1, Math.round(m / WALK));
+const el = (t, c, p, h) => { const e = document.createElement(t); if (c) e.className = c; if (h !== undefined) e.innerHTML = h; p?.append(e); return e; };
+const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+
+export class Foot {
+  constructor(o) {
+    Object.assign(this, o); const B = this.B = this.bike; B.foot = this; this.v = 0; this.ph = 0; this.room = null; this.park = null; this.busy = false;
+    this.veil = el('div', '', document.body); this.veil.style.cssText = 'position:fixed;inset:0;background:#111;opacity:0;pointer-events:none;transition:opacity .22s;z-index:4';
+    this.box = el('div', 'talk off', document.getElementById('ui')); this.box.setAttribute('role', 'status'); this.box.onclick = () => this.hush();
+  }
+  get on() { return !!this.B.afoot; }
+  get people() { return this.traffic.people; }
+  /** The passer-by one faces, close enough to speak to. */
+  facing() { const B = this.B, p = B.pos, a = B.camYaw + B.look, fx = Math.sin(a), fz = -Math.cos(a); let best = null, bd = 3.2; for (const q of this.people.p || []) { if (q.gone || q.ice) continue; const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d < bd && (d < .9 || (dx * fx + dz * fz) / d > .45)) { bd = d; best = q; } } return best; }
+  /** The place whose door one is at: the nearest that has an inside, within 12 m of its sign or of the place itself. */
+  door() { const p = this.B.pos; let best = null, bd = 12; for (const q of this.amen()?.places || []) { if (!roomOf(q)) continue; const d = Math.min(Math.hypot(q.sx - p.x, q.sz - p.z), Math.hypot(q.x - p.x, q.z - p.z)); if (d < bd) { bd = d; best = q; } } return best; }
+  /** What E (or a tap on the line at the foot of the screen) would do now: { text, go } or null. */
+  offer() {
+    const B = this.B; if (this.busy || B.skates) return null;
+    if (this.room) return { text: tr('Go back outside', 'Ressortir'), go: () => this.leave() };
+    if (!this.on) return Math.abs(B.v) < 1.2 && !(B.air > 0) ? { text: tr('Get off the bike', 'Descendre du vélo'), go: () => this.start() } : null;
+    const who = this.facing(); if (who) return { text: tr('Ask where they are going', 'Demander où va cette personne'), go: () => this.ask(who) };
+    const d = this.door(); if (d) return { text: tr(`Go into ${title(d)}`, `Entrer : ${title(d)}`), go: () => this.enter(d) };
+    const far = Math.hypot(B.pos.x - this.park.x, B.pos.z - this.park.z) > 3.5; return { text: far ? tr('Bring the bike here and get on', 'Faire venir le vélo et monter') : tr('Get on the bike', 'Remonter sur le vélo'), go: () => this.end(!far) };
+  }
+  act() { this.offer()?.go(); }
+
+  // ---------- on and off the bike
+  start() {
+    const B = this.B, p = B.pos; if (this.on) return; B.v = 0; B.steer = B.lean = 0; B.pose(.016); this.park = { x: p.x, z: p.z, yaw: B.yaw, up: p.up || 0 }; B.rider(false); B.afoot = true; this.v = 0;
+    const q = { x: p.x + Math.cos(B.yaw) * .9, z: p.z + Math.sin(B.yaw) * .9, up: p.up }; level(p.up); if (!B.s.resolve(q, .3)) { p.x = q.x; p.z = q.z; } level(0); // a step to the right, towards the kerb
+    this.ui.toast(tr('On foot', 'À pied'), this.touchy() ? tr('Hold to walk, slide to turn. Walk up to a person or a shop sign.', 'Touchez pour marcher, glissez pour tourner. Approchez une personne ou une enseigne.') : tr('W to walk, A D to turn, S to step back, drag to look. Walk up to a person or a shop sign.', 'W pour marcher, A D pour tourner, S pour reculer, glissez pour regarder. Approchez une personne ou une enseigne.'), '', 8000);
+  }
+  /** Back on the bike: where it was left (near), or it is brought to where one stands. quiet: called by Bike.place, which then sets the place itself. */
+  end(near, quiet) {
+    const B = this.B; if (!this.on) return; if (this.room) this.out(); this.hush(); B.afoot = false; B.rider(true); B.v = 0; if (quiet) return;
+    if (near) B.place(this.park.x, this.park.z, this.park.yaw, this.park.up); else B.place(B.pos.x, B.pos.z, B.yaw, B.pos.up || 0); B.pose(.016);
+  }
+  touchy() { return document.getElementById('ui').classList.contains('touch'); }
+
+  /** One step of walking: called by Bike.update while on foot. */
+  update(dt, I) {
+    const B = this.B, p = B.pos; B.yaw += I.steer * 2.1 * dt; const want = this.busy ? 0 : ((I.go ? 1 : 0) - (I.brake ? .6 : 0)) * (I.sprint ? 3.1 : 1.45); this.v = damp(this.v, want, 9, dt); B.v = this.v; B.effort = B.stand = 0;
+    const x0 = p.x, z0 = p.z; p.x += Math.sin(B.yaw) * this.v * dt; p.z -= Math.cos(B.yaw) * this.v * dt;
+    if (this.room) { this.room.keep(p); B.y = 0; } else { level(p.up); B.s.resolve(p, .32); B.s.bumpPosts(p, .25); p.up = levelAt(p.x, p.z, p.up); B.y = damp(B.y, B.s.height(p.x, p.z, p.up), 14, dt); level(0); streetAt(dt, p.x, p.z, B.s); }
+    const m = Math.hypot(p.x - x0, p.z - z0); this.ph += m * 2.1; B.dist += m;
+    if (this.who) { const w = this.who; if (w.gone || performance.now() > this.until || Math.hypot(w.x - p.x, w.z - p.z) > 6) this.hush(); else { w.heed = this.people.t - 1; w.stop = this.people.t + 1; } }
+  }
+  camera(cam, dt, I) {
+    const B = this.B, p = B.pos; B.camYaw += angleTo(B.camYaw, B.yaw) * (1 - Math.exp(-dt * 12)); if (!I.looking) { B.look = damp(B.look, I.back ? 2.75 : 0, I.back ? 9 : 2.2, dt); B.camPitch = damp(B.camPitch, 0, 1.6, dt); }
+    LOOK.near = 1; const bob = Math.sin(this.ph * 2) * .022 * clamp(Math.abs(this.v), 0, 1), y = this.room ? this.room.y : land(p.x, p.z, p.up) + B.y; cam.position.set(p.x, y + 1.62 + bob, p.z); cam.rotation.set(B.camPitch - .04, -B.camYaw - B.look, 0, 'YXZ'); const f = cam.aspect < .8 ? 76 : 66; if (cam.fov !== f) cam.fov = f; cam.updateProjectionMatrix();
+  }
+
+  // ---------- going in and out
+  cut(f) { if (this.busy) return; this.busy = true; this.veil.style.opacity = 1; setTimeout(() => { try { f(); } finally { this.veil.style.opacity = 0; setTimeout(() => { this.busy = false; }, 240); } }, 240); }
+  enter(d) {
+    this.hush(); this.cut(() => { const B = this.B, p = B.pos; this.outside = { x: p.x, z: p.z, yaw: B.yaw, up: p.up || 0, y: B.y }; const sub = d.name ? kindName(d.kind) : tr(CATS[d.cat][0], CATS[d.cat][1]); const R = this.room = build(d, title(d), sub, [p.x, p.z - 30], DEEP); this.scene.add(R.group); p.x = R.start[0]; p.z = R.start[1]; p.up = 0; B.yaw = B.camYaw = 0; B.look = B.camPitch = 0; this.v = 0;
+      this.ui.toast(title(d), tr('An invented interior: the map knows what this place is, not what it looks like inside.', 'Un intérieur inventé : la carte sait ce qu’est ce lieu, pas à quoi il ressemble à l’intérieur.'), '', 7000); });
+  }
+  out() { const B = this.B, o = this.outside; if (!this.room) return; this.room.dispose(); this.room = null; B.pos.x = o.x; B.pos.z = o.z; B.pos.up = o.up; B.yaw = B.camYaw = o.yaw + Math.PI; B.look = B.camPitch = 0; B.y = o.y; this.v = 0; }
+  leave() { this.cut(() => this.out()); }
+
+  // ---------- asking people
+  /** The trip of a passer-by: made up once from who they are and where they walk, and the same every time one asks. */
+  trip(q) {
+    if (q.trip) return q.trip; const P = (this.amen()?.places || []).filter(o => o.kind !== 'bus'), fx = Math.sin(q.yaw), fz = -Math.cos(q.yaw), n = q.n || 1, wait = q.spot?.how === 'bus';
+    const all = P.map(o => { const dx = o.x - q.x, dz = o.z - q.z, d = Math.hypot(dx, dz); return { o, d, f: (dx * fx + dz * fz) / (d || 1) }; }).filter(c => c.d > 25 && c.d < REACH - 80);
+    const ahead = all.filter(c => c.f > .1 && c.d < 620), behind = all.filter(c => c.f < -.1), pick = (L, k) => L.length ? L[Math.floor(hash(n, k) * L.length)] : null;
+    const home = lim => ({ home: 1, d: clamp(70 + hash(n, 44) * 330, 40, Math.max(45, lim)) });
+    let to = null, from = null;
+    if (wait) { to = { bus: 1, d: 0 }; from = hash(n, 41) < .5 ? pick(behind.filter(c => c.d < REACH), 42) || pick(all, 42) : null; from ||= home(REACH); }
+    else if (hash(n, 40) < .25 && all.length) { from = pick(behind, 42) || pick(all, 42); to = home(REACH - from.d); } // on the way home
+    else { to = pick(ahead, 43); if (to) { const room = REACH - to.d; from = hash(n, 41) < .55 ? null : pick(behind.filter(c => c.d < room && c.o !== to.o && title(c.o) !== title(to.o)), 42); from ||= home(room); } }
+    if (!to) return q.trip = { stroll: Math.round((400 + hash(n, 45) * 700) / 10) * 10 }; const go = to.d * BEND, done = from.d * BEND; return q.trip = { to, from, go, done, all: Math.min(LONGEST, go + done) };
+  }
+  ask(q) {
+    const T = this.trip(q), name = c => c.home ? tr('Home', 'La maison') : c.bus ? tr('The bus stop, right here', 'L’arrêt d’autobus, ici même') : `${esc(title(c.o))}${c.o.name ? ` <i>(${esc(kindName(c.o.kind))})</i>` : ''}${c.o.street ? tr(`, on ${esc(c.o.street)}`, `, ${esc(c.o.street)}`) : ''}`, far = m => `${metres(m)}, ${tr('about', 'environ')} ${mins(m)} min ${tr('on foot', 'à pied')}`;
+    let h = `<b>${tr('You asked a passer-by', 'Vous avez demandé à une personne')}</b>`;
+    if (T.stroll) h += `<p>${tr(`“Just out for a walk around the block: ${far(T.stroll)}. Nothing I need is close enough to walk to from here.”`, `« Je fais juste le tour du pâté de maisons : ${far(T.stroll)}. Rien de ce qu’il me faut n’est assez près pour y aller à pied. »`)}</p>`;
+    else { const sit = q.mode === 'sit' ? tr('“Just resting a minute.” ', '« Je me repose une minute. » ') : T.to.bus ? tr('“I’m waiting for the bus.” ', '« J’attends l’autobus. » ') : '';
+      h += `<p>${sit}</p><dl><dt>${tr('Going to', 'Va à')}</dt><dd>${name(T.to)}${T.to.bus ? '' : `<br><span>${far(T.go)} ${tr('from here', 'd’ici')}</span>`}</dd><dt>${tr('Coming from', 'Vient de')}</dt><dd>${name(T.from)}<br><span>${metres(T.done)} ${tr('back', 'derrière')}</span></dd><dt>${tr('Whole trip', 'Trajet entier')}</dt><dd><span>${far(T.all)}</span></dd></dl>`; }
+    h += `<em>${tr('Invented: the places and distances are from the map, the trip is made up. Every trip is a walk of 15 minutes or less.', 'Inventé : les lieux et les distances viennent de la carte, le trajet est imaginé. Chaque trajet est une marche de 15 minutes ou moins.')}</em>`;
+    if (this.who && this.who !== q) this.release(); this.who = q; if (q.sp0 === undefined && q.mode !== 'cross') { q.sp0 = q.sp; q.sp = 0; } this.until = performance.now() + 14000; this.box.innerHTML = h; this.box.classList.remove('off');
+    if (!T.stroll && !T.to.home && !T.to.bus && this.amen()) { const b = el('button', '', this.box, tr('Guide me there', 'Guidez-moi')); b.onclick = e => { e.stopPropagation(); this.amen().guide(T.to.o); this.hush(); }; }
+  }
+  release() { const w = this.who; if (w && w.sp0 !== undefined) { w.sp = w.sp0; delete w.sp0; } this.who = null; }
+  hush() { this.release(); this.box.classList.add('off'); }
+}

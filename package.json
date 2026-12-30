@@ -1,6 +1,6 @@
 {
   "name": "pedal-ottawa-3d",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "A what-if density ride through Convent Glen North, Orléans: a fork of Pedal Ottawa 3D, on the engine of Boris Bikes.",
