@@ -214,6 +214,7 @@ for h in going:
     new.append(record('infill-' + first['id'], 'apartments', ring, first, first['base'], H, levels, BRICK[int(draw(first['id'], 'brick') * len(BRICK))], shops, hide=100 + st if shop else 0))
     out.add(h['i']); homes_old += 1; homes_new += min(8, max(2, max(1, round(best.area * .8 / HOME)) * (levels - (1 if shop else 0))))
 
+gone = {B[i]['id'] for i in out}; d['lots'] = [l for l in d['lots'] if l.get('house') not in gone]  # the driveways of the houses that went (suburb.py)
 d['buildings'] = [b for i, b in enumerate(B) if i not in out] + new
 if placed:
     pt = STRtree(placed); d['trees'] = [q for q in d['trees'] if not any(placed[int(j)].distance(Point(q[0], q[1])) < 1.5 for j in pt.query(Point(q[0], q[1]).buffer(1.5)))]
