@@ -4,6 +4,9 @@
 import { openPack } from './data.js';
 import { signRow, DOOR } from './models/oc_bus.js';
 import { city } from './clock.js';
+/** What if the buses came more often: 1 is the timetable; 2, 3 or 4 put that many buses where the timetable has one, evenly between a trip and the next of its line. The extra trips are invented. */
+export const more = { times: 1 };
+const EXTRA = [[1 / 2, [2, 4]], [1 / 3, [3]], [2 / 3, [3]], [1 / 4, [4]], [3 / 4, [4]]]; // how far into the gap to the next trip an extra one starts, and at which choices it runs
 const REACH = 26, MOST = 7, SPARE = 1.2; // metres a stop may stand from the middle of its street; buses on the road at once; milliseconds of a picture for finding ways
 
 export class Buses {
@@ -13,7 +16,8 @@ export class Buses {
   begin(BUSES) {
     this.data = BUSES; for (const p of BUSES.patterns) { const c = p[2], at = p.at = []; for (let i = 0, t = 0; i < c.length; i += 3) { at.push([c[i], t, t + c[i + 1]]); t += c[i + 1] + (c[i + 2] ?? 0); } } // [stop, arrives, leaves]
     // every trip with its seconds since midnight; those after midnight belong to the start of the day
-    for (const p of BUSES.patterns) for (const t of p[3]) { const end = p[2].reduce((s, v, i) => i % 3 ? s + v : s, 0); this.trips.push({ p, from: t % 86400, end: t % 86400 + end, id: this.trips.length }); } this.trips.sort((a, b) => a.from - b.from);
+    for (const p of BUSES.patterns) { const end = p[2].reduce((s, v, i) => i % 3 ? s + v : s, 0), ts = [...p[3]].sort((a, b) => a - b); let gap = 1800; /* a line with one trip: as if every half hour */
+      ts.forEach((t, i) => { if (i + 1 < ts.length && ts[i + 1] > t) gap = Math.min(3600, ts[i + 1] - t); const add = (t, x) => this.trips.push({ p, from: t % 86400, end: t % 86400 + end, id: this.trips.length, x }); add(t); for (const [f, x] of EXTRA) add(t + Math.round(gap * f), x); }); } this.trips.sort((a, b) => a.from - b.from);
   }
   /** The streets a stop stands beside: [street * 2 + direction, s along that direction, how far off]. The right-hand side first. */
   beside(i) {
@@ -47,8 +51,8 @@ export class Buses {
   close(at, t, B) { let i = 0; while (i < at.length - 1 && at[i + 1][1] <= t) i++; const S = this.data.stops, a = S[at[i][0]], b = S[at[Math.min(at.length - 1, i + 1)][0]], dx = b[2] - a[2], dz = b[3] - a[3], l2 = dx * dx + dz * dz, k = l2 ? Math.max(0, Math.min(1, ((B.x - a[2]) * dx + (B.z - a[3]) * dz) / l2)) : 0; return Math.hypot(a[2] + dx * k - B.x, a[3] + dz * k - B.z) < 330 + .4 * Math.sqrt(l2); }
   /** Puts the trips on the road that should be passing nearby. `road` is the traffic. */
   update(dt, road, B, on) {
-    if (!on) return; if (this.todo.length) { const t = performance.now(); do { const J = this.todo[0]; if (J.next().done) this.todo.shift(); } while (this.todo.length && performance.now() - t < SPARE); } if ((this.t -= dt) > 0) return; const cold = !this.warm; this.warm = 1; this.t = cold ? 0 : .5; const S = this.s, now = city.now, t0 = performance.now(); let n = 0; for (const v of road.v) if (v.line || road.types[v.t].id === 'oc_bus') n++; for (const T of this.trips) {
-      if (n >= MOST) break; for (const t of [now - T.from, now + 86400 - T.from]) { if (t < 0 || t > T.end - T.from || this.out.has(T.id)) continue; if (!this.close(T.p.at, t, B)) continue; const c = T.p[2]; if (!this.ways.has(c)) { if (cold && performance.now() - t0 < 60) this.way(c); else { if (!c.sought) { c.sought = true; this.todo.push(this.search(c)); } continue; } } const W = this.ways.get(c); if (!W) continue; const q = this.where(W, t); if (!q) continue; const e = W.way[q.k] >> 1, dir = W.way[q.k] & 1 ? 1 : -1, o = S.at(e, dir > 0 ? q.s : S.len[e] - q.s), d = Math.hypot(o.x - B.x, o.z - B.z); if (d > 240 || d < (cold ? 24 : 70) || (!cold && !road.unseen(o, B))) continue;
+    if (!on) return; if (this.todo.length) { const t = performance.now(); do { const J = this.todo[0]; if (J.next().done) this.todo.shift(); } while (this.todo.length && performance.now() - t < SPARE); } if ((this.t -= dt) > 0) return; const cold = !this.warm; this.warm = 1; this.t = cold ? 0 : .5; const S = this.s, now = this.now = city.now, t0 = performance.now(); let n = 0; for (const v of road.v) if (v.line || road.types[v.t].id === 'oc_bus') n++; for (const T of this.trips) {
+      if (n >= MOST + 4 * (more.times - 1)) break; if (T.x && !T.x.includes(more.times)) continue; for (const t of [now - T.from, now + 86400 - T.from]) { if (t < 0 || t > T.end - T.from || this.out.has(T.id)) continue; if (!this.close(T.p.at, t, B)) continue; const c = T.p[2]; if (!this.ways.has(c)) { if (cold && performance.now() - t0 < 60) this.way(c); else { if (!c.sought) { c.sought = true; this.todo.push(this.search(c)); } continue; } } const W = this.ways.get(c); if (!W) continue; const q = this.where(W, t); if (!q) continue; const e = W.way[q.k] >> 1, dir = W.way[q.k] & 1 ? 1 : -1, o = S.at(e, dir > 0 ? q.s : S.len[e] - q.s), d = Math.hypot(o.x - B.x, o.z - B.z); if (d > 240 || d < (cold ? 24 : 70) || (!cold && !road.unseen(o, B))) continue;
         const v = road.put('oc_bus', e, q.s, dir, { line: { T, W, k: q.k, next: q.next, wait: 0 }, lane: .99 }); if (!v) continue; const [line, sign] = T.p; v.color = signRow(this.data.lines[line], this.data.signs[sign].replace(' ~ ', ' / ')); this.out.add(T.id); n++; } }
   }
   /** The next street of a bus on its line; undefined once the line has left the map. */

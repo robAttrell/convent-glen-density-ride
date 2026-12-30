@@ -5,6 +5,7 @@ import { TIMES, WEATHERS } from './sky.js';
 import { SEASONS } from './season.js';
 import { creditsHTML } from './credits.js';
 import { density, levels, shopShare } from './density.js';
+import { more } from './buses.js';
 import { ALBUM, JOBS, SIGHTS, THINGS } from './game.js';
 import { cityAt } from '../ours/js/ottawa-border.js'; import { SAVED, clock, firstRide, lang, metres, named, near, num, place, speak, tr } from './lang.js';
 const el = (t, c, h, p) => { const e = document.createElement(t); if (c) e.className = c; if (h) e.innerHTML = h; p?.append(e); return e; }, text = (t, c, s, p) => { const e = el(t, c, '', p); e.textContent = s; return e; };
@@ -13,7 +14,7 @@ const KEYS = () => [['W', tr('Pedal', 'Pédaler')], ['A D', tr('Steer', 'Tourner
 
 export class UI {
   constructor(root, A) {
-    this.root = root; this.A = A; let s = {}; try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {} this.saved = Object.assign(structuredClone(BLANK), s); this.shots = {}; try { this.shots = JSON.parse(localStorage.getItem(KEY + '-shots')) || {}; } catch {}
+    this.root = root; this.A = A; let s = {}; try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {} this.saved = Object.assign(structuredClone(BLANK), s); more.times = Math.max(1, Math.min(4, Math.round(+this.saved.buses) || 1)); this.shots = {}; try { this.shots = JSON.parse(localStorage.getItem(KEY + '-shots')) || {}; } catch {}
     this.loadEl = root.querySelector('.load'); speak(this.saved.lang); this.head();
   }
   /** The loading screen's title and the page's own, in the language of the day. */
@@ -84,6 +85,9 @@ export class UI {
         note.textContent = !d ? tr('The neighbourhood as it is mapped. Move the slider and choose Apply: the ride loads again with a share of the detached houses replaced by apartment buildings.', 'Le quartier tel qu’il est cartographié. Déplacez le curseur et choisissez Appliquer : la balade se recharge avec une part des maisons individuelles remplacées par des immeubles d’appartements.')
           : o ? tr(`${num(o.replaced)} of ${num(o.houses)} detached houses make way for ${num(o.buildings)} small apartment buildings of three or four storeys with 4 to 8 homes each, and for ${num(o.halls || 0)} community halls with a café and a paved square: about ${num(o.homesAfter)} homes where there are ${num(o.homesBefore)} today, and room for up to ${num(o.shopUnits)} shops. All of this is invented: a model, not a plan.`, `${num(o.replaced)} des ${num(o.houses)} maisons individuelles font place à ${num(o.buildings)} petits immeubles de trois ou quatre étages comptant 4 à 8 logements chacun, et à ${num(o.halls || 0)} salles communautaires avec un café et une place pavée : environ ${num(o.homesAfter)} logements là où il y en a ${num(o.homesBefore)} aujourd’hui, et de la place pour ${num(o.shopUnits)} commerces au plus. Tout cela est inventé : un modèle, pas un projet.`) : tr('These buildings are invented: a model, not a plan.', 'Ces immeubles sont inventés : un modèle, pas un projet.'); };
       v.oninput = () => { d = +v.value; if (d && L.length) d = L.map(o => o.share).reduce((a, b) => Math.abs(b - d) < Math.abs(a - d) ? b : a); show(); }; v.onchange = () => { v.value = d; }; /* only the shares that have a map */ go.onclick = () => { this.save(); A.density(d, sh); }; levels().then(l => { L = l; show(); }); show(); }
+    { /* what if: more buses (src/buses.js) */ const d = el('div', 'row', '', q); text('span', '', tr('What if: buses', 'Et si : autobus'), d); const v = el('input', '', '', d); Object.assign(v, { type: 'range', min: 1, max: 4, step: 1 }); v.value = more.times; v.setAttribute('aria-label', tr('How many times as often the buses run', 'Combien de fois plus souvent les autobus passent')); const out = text('b', '', '', d), note = text('p', '', '', q);
+      const show = () => { const k = more.times; out.textContent = ' ' + k + '× '; note.textContent = k === 1 ? tr('The buses run as OC Transpo’s timetable has them.', 'Les autobus passent selon l’horaire d’OC Transpo.') : tr(`${k} buses where the timetable has one, evenly spaced. The extra trips are invented.`, `${k} autobus là où l’horaire en prévoit un, à intervalles réguliers. Les trajets ajoutés sont inventés.`); };
+      v.oninput = () => { more.times = s.buses = +v.value; this.save(); show(); }; show(); }
     /* no canal on this map: the row for skating is left out */
     row(tr('Graphics', 'Graphisme'), [['auto', 'Auto'], ['low', tr('Low', 'Bas')], ['medium', tr('Medium', 'Moyen')], ['high', tr('High', 'Élevé')]], s.quality, k => { s.quality = k; A.quality(k); });
     { const d = el('div', 'row', '', q); text('span', '', tr('Sound', 'Son'), d); const v = el('input', '', '', d); Object.assign(v, { type: 'range', min: 0, max: 1, step: .05 }); v.setAttribute('aria-label', tr('Sound volume', 'Volume du son')); v.value = s.vol; v.oninput = () => { s.vol = +v.value; A.volume(s.vol); this.save(); }; }
