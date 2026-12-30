@@ -39,6 +39,7 @@ with a café and a paved square appear among them.
 **Everything a short walk away.** The new shops come in 36 kinds, from grocery, pharmacy, clinic, bank and hardware store to daycare,
 library branch, bike shop and vet. Each new shop takes the kind that is most missing where it stands. The address book opens with a
 village test for the spot you are at: which of 26 everyday needs are within a 15 minute walk. The test follows
+- **Add your own places.** The address book has "Add a place here": choose a kind (a café, a clinic, a hall, a park and so on) and it is placed where your bike stands, with a sign by the street. Your places count in the village test, the directions and the address book. They are kept in your browser, not in the map, and can be removed again.
 [the village test of The New Orléans](https://theneworleans.ca/villagetest/).
 
 **What if: getting about** (menu, Ride tab).
