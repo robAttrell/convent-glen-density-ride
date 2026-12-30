@@ -12,7 +12,7 @@ import { tr, metres } from './lang.js';
 import { title, kindName, CATS } from './amenity.js';
 import { roomOf, build } from './rooms.js';
 
-const WALK = 80, LONGEST = 1200, BEND = 1.25, REACH = LONGEST / BEND, DEEP = -60;
+const WALK = 80, LONGEST = 1200, BEND = 1.25, REACH = LONGEST / BEND, DEEP = -60; // the room lies far under the street
 const mins = m => Math.max(1, Math.round(m / WALK));
 const el = (t, c, p, h) => { const e = document.createElement(t); if (c) e.className = c; if (h !== undefined) e.innerHTML = h; p?.append(e); return e; };
 const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
@@ -21,18 +21,18 @@ export class Foot {
   constructor(o) {
     Object.assign(this, o); const B = this.B = this.bike; B.foot = this; this.v = 0; this.ph = 0; this.room = null; this.park = null; this.busy = false;
     this.veil = el('div', '', document.body); this.veil.style.cssText = 'position:fixed;inset:0;background:#111;opacity:0;pointer-events:none;transition:opacity .22s;z-index:4';
-    this.box = el('div', 'talk off', document.getElementById('ui')); this.box.setAttribute('role', 'status'); this.box.onclick = () => this.hush();
+    this.box = el('div', 'talk off', document.getElementById('ui')); this.box.setAttribute('role', 'status');
   }
   get on() { return !!this.B.afoot; }
   get people() { return this.traffic.people; }
   /** The passer-by one faces, close enough to speak to. */
-  facing() { const B = this.B, p = B.pos, a = B.camYaw + B.look, fx = Math.sin(a), fz = -Math.cos(a); let best = null, bd = 3.2; for (const q of this.people.p || []) { if (q.gone || q.ice) continue; const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d < bd && (d < .9 || (dx * fx + dz * fz) / d > .45)) { bd = d; best = q; } } return best; }
+  facing() { const B = this.B, p = B.pos, a = B.camYaw + B.look, fx = Math.sin(a), fz = -Math.cos(a); let best = null, bd = 3.2; for (const q of this.people.p || []) { if (q.gone || q.ice || !q.indoors !== !this.room) continue; const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d < bd && (d < .9 || (dx * fx + dz * fz) / d > .45)) { bd = d; best = q; } } return best; }
   /** The place whose door one is at: the nearest that has an inside, within 12 m of its sign or of the place itself. */
   door() { const p = this.B.pos; let best = null, bd = 12; for (const q of this.amen()?.places || []) { if (!roomOf(q)) continue; const d = Math.min(Math.hypot(q.sx - p.x, q.sz - p.z), Math.hypot(q.x - p.x, q.z - p.z)); if (d < bd) { bd = d; best = q; } } return best; }
   /** What E (or a tap on the line at the foot of the screen) would do now: { text, go } or null. */
   offer() {
     const B = this.B; if (this.busy || B.skates) return null;
-    if (this.room) return { text: tr('Go back outside', 'Ressortir'), go: () => this.leave() };
+    if (this.room) { const w = this.facing(); return w ? { text: tr('Ask this person', 'Parler à cette personne'), go: () => this.ask(w) } : { text: tr('Go back outside', 'Ressortir'), go: () => this.leave() }; }
     if (!this.on) return Math.abs(B.v) < 1.2 && !(B.air > 0) ? { text: tr('Get off the bike', 'Descendre du vélo'), go: () => this.start() } : null;
     const who = this.facing(); if (who) return { text: tr('Ask where they are going', 'Demander où va cette personne'), go: () => this.ask(who) };
     const d = this.door(); if (d) return { text: tr(`Go into ${title(d)}`, `Entrer : ${title(d)}`), go: () => this.enter(d) };
@@ -59,7 +59,7 @@ export class Foot {
     const x0 = p.x, z0 = p.z; p.x += Math.sin(B.yaw) * this.v * dt; p.z -= Math.cos(B.yaw) * this.v * dt;
     if (this.room) { this.room.keep(p); B.y = 0; } else { level(p.up); B.s.resolve(p, .32); B.s.bumpPosts(p, .25); p.up = levelAt(p.x, p.z, p.up); B.y = damp(B.y, B.s.height(p.x, p.z, p.up), 14, dt); level(0); streetAt(dt, p.x, p.z, B.s); }
     const m = Math.hypot(p.x - x0, p.z - z0); this.ph += m * 2.1; B.dist += m;
-    if (this.who) { const w = this.who; if (w.gone || performance.now() > this.until || Math.hypot(w.x - p.x, w.z - p.z) > 6) this.hush(); else { w.heed = this.people.t - 1; w.stop = this.people.t + 1; } }
+    if (this.who) { const w = this.who; if (w.gone || Math.hypot(w.x - p.x, w.z - p.z) > 6) this.hush(); /* it stays until it is closed, or one walks away */ else { w.heed = this.people.t - 1; w.stop = this.people.t + 1; } }
   }
   camera(cam, dt, I) {
     const B = this.B, p = B.pos; B.camYaw += angleTo(B.camYaw, B.yaw) * (1 - Math.exp(-dt * 12)); if (!I.looking) { B.look = damp(B.look, I.back ? 2.75 : 0, I.back ? 9 : 2.2, dt); B.camPitch = damp(B.camPitch, 0, 1.6, dt); }
@@ -69,10 +69,10 @@ export class Foot {
   // ---------- going in and out
   cut(f) { if (this.busy) return; this.busy = true; this.veil.style.opacity = 1; setTimeout(() => { try { f(); } finally { this.veil.style.opacity = 0; setTimeout(() => { this.busy = false; }, 240); } }, 240); }
   enter(d) {
-    this.hush(); this.cut(() => { const B = this.B, p = B.pos; this.outside = { x: p.x, z: p.z, yaw: B.yaw, up: p.up || 0, y: B.y }; const sub = d.name ? kindName(d.kind) : tr(CATS[d.cat][0], CATS[d.cat][1]); const R = this.room = build(d, title(d), sub, [p.x, p.z - 30], DEEP); this.scene.add(R.group); p.x = R.start[0]; p.z = R.start[1]; p.up = 0; B.yaw = B.camYaw = 0; B.look = B.camPitch = 0; this.v = 0;
+    this.hush(); this.cut(() => { const B = this.B, p = B.pos; this.outside = { x: p.x, z: p.z, yaw: B.yaw, up: p.up || 0, y: B.y }; const sub = d.name ? kindName(d.kind) : tr(CATS[d.cat][0], CATS[d.cat][1]); const R = this.room = build(d, title(d), sub, [p.x, p.z - 30], DEEP); this.scene.add(R.group); this.guests = R.who.map(w => { const g = this.people.indoors?.(w.x, w.z, w.yaw, DEEP + w.up, w.seat); if (g) { g.role = w.role; g.place = d; } return g; }).filter(Boolean); p.x = R.start[0]; p.z = R.start[1]; p.up = 0; B.yaw = B.camYaw = 0; B.look = B.camPitch = 0; this.v = 0;
       this.ui.toast(title(d), tr('An invented interior: the map knows what this place is, not what it looks like inside.', 'Un intérieur inventé : la carte sait ce qu’est ce lieu, pas à quoi il ressemble à l’intérieur.'), '', 7000); });
   }
-  out() { const B = this.B, o = this.outside; if (!this.room) return; this.room.dispose(); this.room = null; B.pos.x = o.x; B.pos.z = o.z; B.pos.up = o.up; B.yaw = B.camYaw = o.yaw + Math.PI; B.look = B.camPitch = 0; B.y = o.y; this.v = 0; }
+  out() { const B = this.B, o = this.outside; if (!this.room) return; for (const g of this.guests || []) g.gone = 1; this.guests = []; this.room.dispose(); this.room = null; B.pos.x = o.x; B.pos.z = o.z; B.pos.up = o.up; B.yaw = B.camYaw = o.yaw + Math.PI; B.look = B.camPitch = 0; B.y = o.y; this.v = 0; }
   leave() { this.cut(() => this.out()); }
 
   // ---------- asking people
@@ -89,14 +89,16 @@ export class Foot {
     if (!to) return q.trip = { stroll: Math.round((400 + hash(n, 45) * 700) / 10) * 10 }; const go = to.d * BEND, done = from.d * BEND; return q.trip = { to, from, go, done, all: Math.min(LONGEST, go + done) };
   }
   ask(q) {
-    const T = this.trip(q), name = c => c.home ? tr('Home', 'La maison') : c.bus ? tr('The bus stop, right here', 'L’arrêt d’autobus, ici même') : `${esc(title(c.o))}${c.o.name ? ` <i>(${esc(kindName(c.o.kind))})</i>` : ''}${c.o.street ? tr(`, on ${esc(c.o.street)}`, `, ${esc(c.o.street)}`) : ''}`, far = m => `${metres(m)}, ${tr('about', 'environ')} ${mins(m)} min ${tr('on foot', 'à pied')}`;
-    let h = `<b>${tr('You asked a passer-by', 'Vous avez demandé à une personne')}</b>`;
-    if (T.stroll) h += `<p>${tr(`“Just out for a walk around the block: ${far(T.stroll)}. Nothing I need is close enough to walk to from here.”`, `« Je fais juste le tour du pâté de maisons : ${far(T.stroll)}. Rien de ce qu’il me faut n’est assez près pour y aller à pied. »`)}</p>`;
+    const T = q.indoors ? {} : this.trip(q), name = c => c.home ? tr('Home', 'La maison') : c.bus ? tr('The bus stop, right here', 'L’arrêt d’autobus, ici même') : `${esc(title(c.o))}${c.o.name ? ` <i>(${esc(kindName(c.o.kind))})</i>` : ''}${c.o.street ? tr(`, on ${esc(c.o.street)}`, `, ${esc(c.o.street)}`) : ''}`, far = m => `${metres(m)}, ${tr('about', 'environ')} ${mins(m)} min ${tr('on foot', 'à pied')}`;
+    let h = `<b>${q.indoors ? tr('You asked someone here', 'Vous avez demandé à quelqu’un ici') : tr('You asked a passer-by', 'Vous avez demandé à une personne')}</b>`;
+    if (q.indoors) { const m = Math.round((90 + hash(q.n || 1, 61) * (LONGEST - 110)) / 10) * 10, w = esc(title(q.place)), say = q.role === 'staff' ? tr(`“I work here at ${w}.”`, `« Je travaille ici : ${w}. »`) : q.role === 'speaker' ? tr('“I’m speaking here tonight.”', '« Je prends la parole ici ce soir. »') : tr(`“I came to ${w}.”`, `« Je suis venu ici : ${w}. »`);
+      h += `<p>${say}</p><dl><dt>${tr('Came from', 'Vient de')}</dt><dd>${tr('Home', 'La maison')}<br><span>${far(m)}</span></dd><dt>${tr('Going back', 'Retour')}</dt><dd><span>${tr('the same way', 'par le même chemin')}: ${far(m)}</span></dd></dl>`; }
+    else if (T.stroll) h += `<p>${tr(`“Just out for a walk around the block: ${far(T.stroll)}. Nothing I need is close enough to walk to from here.”`, `« Je fais juste le tour du pâté de maisons : ${far(T.stroll)}. Rien de ce qu’il me faut n’est assez près pour y aller à pied. »`)}</p>`;
     else { const sit = q.mode === 'sit' ? tr('“Just resting a minute.” ', '« Je me repose une minute. » ') : T.to.bus ? tr('“I’m waiting for the bus.” ', '« J’attends l’autobus. » ') : '';
       h += `<p>${sit}</p><dl><dt>${tr('Going to', 'Va à')}</dt><dd>${name(T.to)}${T.to.bus ? '' : `<br><span>${far(T.go)} ${tr('from here', 'd’ici')}</span>`}</dd><dt>${tr('Coming from', 'Vient de')}</dt><dd>${name(T.from)}<br><span>${metres(T.done)} ${tr('back', 'derrière')}</span></dd><dt>${tr('Whole trip', 'Trajet entier')}</dt><dd><span>${far(T.all)}</span></dd></dl>`; }
     h += `<em>${tr('Invented: the places and distances are from the map, the trip is made up. Every trip is a walk of 15 minutes or less.', 'Inventé : les lieux et les distances viennent de la carte, le trajet est imaginé. Chaque trajet est une marche de 15 minutes ou moins.')}</em>`;
-    if (this.who && this.who !== q) this.release(); this.who = q; if (q.sp0 === undefined && q.mode !== 'cross') { q.sp0 = q.sp; q.sp = 0; } this.until = performance.now() + 14000; this.box.innerHTML = h; this.box.classList.remove('off');
-    if (!T.stroll && !T.to.home && !T.to.bus && this.amen()) { const b = el('button', '', this.box, tr('Guide me there', 'Guidez-moi')); b.onclick = e => { e.stopPropagation(); this.amen().guide(T.to.o); this.hush(); }; }
+    if (this.who && this.who !== q) this.release(); this.who = q; if (q.sp0 === undefined && q.mode !== 'cross' && !q.indoors) { q.sp0 = q.sp; q.sp = 0; } this.box.innerHTML = h; this.box.classList.remove('off'); const x = el('button', 'x', this.box, tr('Close', 'Fermer') + ' ✕'); x.onclick = e => { e.stopPropagation(); this.hush(); };
+    if (!q.indoors && !T.stroll && !T.to.home && !T.to.bus && this.amen()) { const b = el('button', '', this.box, tr('Guide me there', 'Guidez-moi')); b.onclick = e => { e.stopPropagation(); this.amen().guide(T.to.o); this.hush(); }; }
   }
   release() { const w = this.who; if (w && w.sp0 !== undefined) { w.sp = w.sp0; delete w.sp0; } this.who = null; }
   hush() { this.release(); this.box.classList.add('off'); }
