@@ -24,8 +24,11 @@ export const land = HILLS ? (x, z, up) => { if (FROZEN.at !== null && !(up === u
 /** Ground that is there only in winter: the ice on the canal. at(x, z) gives its height, or NaN beside it (ice.js). */
 export const FROZEN = { at: null };
 /** How the ground lies under something that is 2a long (along the compass angle yaw) and 2b wide: its height in the middle, and the rise per metre ahead and to the right. */
+/** What stands on the road and is ridden over: metres above the ground at a point (amenity.js: the raised crossings). */
+export const hump = { at: null };
 export function lie(x, z, yaw, a, b, out = { y: 0, ahead: 0, side: 0 }, up) {
   if (!HILLS) { out.y = out.ahead = out.side = 0; return out; } const s = Math.sin(yaw), c = Math.cos(yaw), f = land(x + s * a, z - c * a, up), r = land(x - s * a, z + c * a, up), l = land(x - c * b, z - s * b, up), q = land(x + c * b, z + s * b, up);
+  if (hump.at) { const H = hump.at, f2 = f + H(x + s * a, z - c * a), r2 = r + H(x - s * a, z + c * a), l2 = l + H(x - c * b, z - s * b), q2 = q + H(x + c * b, z + s * b); out.y = (f2 + r2) / 2; out.ahead = (f2 - r2) / (2 * a); out.side = (q2 - l2) / (2 * b); return out; }
   out.y = (f + r) / 2; out.ahead = (f - r) / (2 * a); out.side = (q - l) / (2 * b); return out;
 }
 /** The same as rises per metre east and south. */

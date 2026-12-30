@@ -5,6 +5,7 @@ import { Fleet } from './world.js';
 import { lightState } from './streets.js';
 import { People } from './people.js';
 import { Buses } from './buses.js';
+import { mix } from './mix.js';
 import { Trails, Riders } from './trails.js';
 import { H, W } from './models/oc_bus.js';
 
@@ -33,7 +34,7 @@ export class Traffic {
   rnd() { return hash(this.k++, 991); }
   clear() { this.v.length = this.riders.v.length = 0; this.buses.out.clear(); this.buses.warm = 0; this.people.clear(); for (const t of this.types) t.n = 0; }
   spawnCar(x, z, near) {
-    const a = this.rnd() * 6.283, r = near + this.rnd() * (230 - near), q = this.s.nearest(x + Math.cos(a) * r, z + Math.sin(a) * r, 40, 5); if (!q) return; const S = this.s, e = q.e, rk = S.rank[e]; let R = this.rnd() * TOTAL, ti = 0; while (ti < KINDS.length - 1 && (R -= KINDS[ti].p) > 0) ti++; let t = this.types[ti]; if ((t.top && rk > t.top) || !t.fleet) return; if (t.n >= 40 || (!t.slow && S.parking?.tight(e)) || S.len[e] < t.L + 2 || Math.hypot(q.x - x, q.z - z) < near) return;
+    const a = this.rnd() * 6.283, r = near + this.rnd() * (230 - near), q = this.s.nearest(x + Math.cos(a) * r, z + Math.sin(a) * r, 40, 5); if (!q) return; const S = this.s, e = q.e, rk = S.rank[e]; const share = k => k.p * (k.id === 'cyclist' ? mix.bikes : mix.cars); let R = this.rnd() * KINDS.reduce((a, k) => a + share(k), 0), ti = 0; while (ti < KINDS.length - 1 && (R -= share(KINDS[ti])) > 0) ti++; let t = this.types[ti]; if ((t.top && rk > t.top) || !t.fleet) return; if (t.n >= 40 || (!t.slow && S.parking?.tight(e)) || S.len[e] < t.L + 2 || Math.hypot(q.x - x, q.z - z) < near) return;
     const only = t.slow ? 0 : S.parking?.only(e), dir = only || (S.one[e] || this.rnd() < .5 ? 1 : -1); if (!this.open(e * 2 + (dir > 0 ? 1 : 0))) return; for (const k of S.sig.get(e) || []) { if (k.d !== dir) continue; const m = (k.s - q.s) * dir - t.L / 2; if (m > -1 && m < 4) return; } /* not on top of a stop line */ this.put(t.id, e, dir > 0 ? q.s : S.len[e] - q.s, dir);
   }
   /** Puts a vehicle on street e, s metres along its direction, unless something is there. */
@@ -132,7 +133,7 @@ export class Traffic {
     }
   }
   update(dt, B, t, on) {
-    const wantV = on ? Math.round(74 * this.density) : 0; const cold = this.v.length < 10; for (let i = 0; i < (cold ? 160 : 3) && this.v.length < wantV; i++) this.spawnCar(B.x, B.z, cold ? 22 : 120); const P = this.people; P.density = this.density; P.bf = this.bf; P.bv = this.bv; if (on) this.buses.update(dt, this, B, on); P.update(dt, B, t, on, this.v); this.drive(dt, B, t); this.riders.update(dt, B, cold, on ? (season.snow > .15 ? 3 : 12) * Math.min(1.5, this.density) * (U.uNight.value > .5 ? .5 : 1) * (U.uWet.value > .25 ? .5 : 1) : 0);
+    const wantV = on ? Math.round(74 * this.density * KINDS.reduce((a, k) => a + k.p * (k.id === 'cyclist' ? mix.bikes : mix.cars), 0) / TOTAL) : 0; const cold = this.v.length < 10; for (let i = 0; i < (cold ? 160 : 3) && this.v.length < wantV; i++) this.spawnCar(B.x, B.z, cold ? 22 : 120); const P = this.people; P.density = this.density > 0 ? mix.walkers : 0; P.bf = this.bf; P.bv = this.bv; if (on) this.buses.update(dt, this, B, on); P.update(dt, B, t, on, this.v); this.drive(dt, B, t); this.riders.update(dt, B, cold, on ? (season.snow > .15 ? 3 : 12) * (this.density > 0 ? mix.bikes : 0) * (U.uNight.value > .5 ? .5 : 1) * (U.uWet.value > .25 ? .5 : 1) : 0);
     this.near = 99; this.siren = 0; for (const T of this.types) T.items.length = 0; for (const v of this.v) { const T = this.types[v.t], d = Math.hypot(v.x - B.x, v.z - B.z), q = v.state; this.near = Math.min(this.near, d); if (q.siren) this.siren = Math.max(this.siren, 1 - d / 130); q.speed = v.v; q.brake = v.brake; q.roll += v.v * dt / (T.wheel || .32); q.crank += v.v * dt / 1.05; T.items.push(v); } this.types[this.riders.type].items.push(...this.riders.v);
     for (const T of this.types) if (T.fleet) { T.fleet.list = T.items; T.fleet.place(B.x, B.z, !on); T.fleet.draw(t); } if (on) P.draw(dt, B, t);
   }
