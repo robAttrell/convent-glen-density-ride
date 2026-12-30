@@ -41,3 +41,15 @@
 @media (max-width: 640px) { .book .entry { flex-wrap: wrap } .book .entry div { flex-basis: calc(100% - 24px) } .book .entry button { margin-left: 22px } .book .entry button.go { margin-left: 0 } }
 .card .book .entry button { color: #fff; background: #14161a } .card .book .entry button.go { color: var(--ink); background: #e2ded2 }
 @media (max-width: 640px) { .wayf { top: 64px } }
+
+/* the village test at the top of the address book (amenity.js) */
+.card .test { margin: 0 0 14px; padding: 10px 12px; border-radius: 10px; background: rgba(29, 75, 87, .08); }
+.card .test h3 { margin: 0 0 6px; }
+.card .test ul { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: 18px; }
+.card .test li { break-inside: avoid; padding: 3px 0 3px 22px; position: relative; cursor: pointer; }
+.card .test li::before { position: absolute; left: 0; top: 3px; font-weight: 700; }
+.card .test li.yes::before { content: '✓'; color: #2c7a4b; }
+.card .test li.no::before { content: '✕'; color: #b0214f; }
+.card .test li.no { opacity: .8; }
+.card .test li span { opacity: .65; font-size: .9em; }
+@media (max-width: 560px) { .card .test ul { columns: 1; } }

@@ -26,6 +26,8 @@ rline = [LineString(w['p']) for w in roads]; rtree = STRtree(rline)
 named = [i for i, w in enumerate(roads) if w['name']]; ntree = STRtree([rline[i] for i in named])
 HEALTH = re.compile(r'dental|clinic|medical|chiro|optom|massage|bioped|pharma|drug mart', re.I)
 FOOD = ('cafe', 'restaurant', 'bakery', 'grocery')
+# the trades of the what-if (infill.py) that are not shops and services: -> category
+TRADE = {'cafe': 2, 'restaurant': 2, 'bakery': 2, 'fast_food': 2, 'pub': 2, 'ice_cream': 2, 'grocery': 2, 'greengrocer': 2, 'butcher': 2, 'pharmacy': 4, 'clinic': 4, 'dentist': 4, 'physio': 4, 'optician': 4, 'gym': 4, 'daycare': 0, 'library': 0}
 
 
 def road(x, z, far=400):
@@ -70,7 +72,7 @@ for b in d['buildings']:
         x, z, kind, name, sort = s[:5]
         if kind == 'vacant': continue
         if hall: continue  # the café of a hall is told with the hall
-        cat = 4 if kind == 'pharmacy' or HEALTH.search(name or '') or sort in ('optician', 'hearing_aids') else 2 if kind in FOOD else 3
+        cat = TRADE.get(sort, 3) if inv else 4 if kind == 'pharmacy' or HEALTH.search(name or '') or sort in ('optician', 'hearing_aids') else 2 if kind in FOOD else 3
         add(x, z, cat, sort or kind, name, inv, b['hide'] - 100 if b['hide'] >= 100 else 0); seen.add(name)
     if hall: x, z = middle(b); add(x, z, 0, 'hall', b['name'] or 'Community Hall', 1)
     elif b['kind'] == 'school': schools.append(middle(b))

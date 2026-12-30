@@ -30,7 +30,19 @@ HOUSE = {'detached', 'house', 'semidetached_house', 'bungalow'}
 STATIONS = [('Convent Glen', 12477.5, -5749.2), ("Jeanne d'Arc", 11533.1, -5242.5), ("Place d'Orléans", 13695.8, -6403.8)]   # the O-Train's line 1 east, from the City's layer of stations
 MAIN = {'secondary', 'tertiary', 'primary'}; STREET = MAIN | {'residential', 'unclassified'}
 BRICK = [0x8a4a3a, 0x9a5a44, 0xb08a60, 0x6e4a3c, 0xa39484, 0x7c463a, 0xc2a57c, 0x5f4a42]
-KINDS = ['cafe', 'bakery', 'grocery', 'pharmacy', 'hair', 'books', 'boutique', 'restaurant', 'other', 'cafe', 'restaurant', 'grocery']
+# What the new shops are: everything a household needs within a month, a short walk away. The list starts from the village test of
+# The New Orléans (theneworleans.ca/villagetest: coffee, groceries, corner stores, medical, dental and pharmacy, restaurants, hardware,
+# libraries, gyms, post and shipping, banks, barbers and hair salons) and adds the rest of a month's errands.
+# trade (the address book names it, next/src/amenity.js), the shop front the ride draws for it, and how far apart two of them should
+# be at most, in metres as the crow flies: 500 m is some 8 minutes on foot along the streets, 900 m some 15.
+TRADES = [('cafe', 'cafe', 400), ('grocery', 'grocery', 500), ('convenience', 'grocery', 400), ('restaurant', 'restaurant', 400), ('bakery', 'bakery', 600), ('pharmacy', 'pharmacy', 600),
+          ('clinic', 'other', 700), ('dentist', 'other', 800), ('daycare', 'other', 600), ('hair', 'hair', 600), ('barber', 'hair', 800), ('bank', 'bank', 800), ('post_office', 'other', 800),
+          ('hardware', 'other', 800), ('gym', 'other', 800), ('library', 'books', 900), ('fast_food', 'restaurant', 600), ('pub', 'pub', 800), ('laundry', 'other', 800), ('greengrocer', 'grocery', 900),
+          ('butcher', 'grocery', 1000), ('physio', 'other', 1000), ('optician', 'other', 1200), ('vet', 'other', 1200), ('bike_shop', 'other', 1000), ('books', 'books', 1200), ('clothes', 'boutique', 900),
+          ('thrift', 'boutique', 1000), ('shoes', 'boutique', 1300), ('florist', 'boutique', 1300), ('pet', 'other', 1300), ('repair', 'other', 1200), ('ice_cream', 'cafe', 1200), ('alcohol', 'grocery', 1200),
+          ('toys', 'books', 1400), ('cowork', 'other', 1200)]
+# what is mapped today counts too: a new pharmacy is not put beside a real one
+SAME = {'hairdresser': 'hair', 'supermarket': 'grocery', 'doctors': 'clinic', 'veterinary': 'vet', 'bicycle': 'bike_shop', 'doityourself': 'hardware', 'laundry': 'laundry', 'dry_cleaning': 'laundry', 'games': 'toys'}
 STOREY, GROUND_SHOP, PARAPET, HOME = 3.1, 4.2, .6, 75
 
 def draw(s, salt=''):
@@ -139,7 +151,7 @@ def record(id_, kind, ring, first, base, H, levels, colour, shops, hide=0, name=
     return {'id': id_, 'lv': 0, 'name': name, 'kind': kind, 'seed': int(draw(first['id'], 'seed') * 65535), 'base': base, 'h': H, 'levels': levels, 'hide': hide, 'known': 0, 'style': 1, 'colour': colour, 'glass': None, 'roof': None,
             'shopStreet': '', 'lobby': lobby, 'rail': '', 'material': '', 'shops': shops, 'parts': [{'r': ring, 'h': [], 'y': 0, 'p': [[H, 0, 0]], 'm': 0, 'n': 0, 'g': 0, 'w': None}]}
 
-new, out, kept, shop_n, homes_new, homes_old, halls = [], set(), 0, 0, 0, 0, 0
+new, out, kept, shop_n, homes_new, homes_old, halls = [], set(), 0, 0, 0, 0, 0; todo = []
 T = d['things']
 for k in ('bench', 'table', 'patio', 'rack'): T.setdefault(k, [])
 
@@ -209,11 +221,22 @@ for h in going:
     if shop:
         a, b = ring[0], ring[1]; L = math.hypot(b[0] - a[0], b[1] - a[1]); k = max(1, round(L / 8))
         for j in range(k):
-            f = (j + .5) / k; shops.append([round(a[0] + (b[0] - a[0]) * f, 2), round(a[1] + (b[1] - a[1]) * f, 2), KINDS[int(draw(first['id'], 'kind%d' % j) * len(KINDS))], '', ''])
+            f = (j + .5) / k; shops.append([round(a[0] + (b[0] - a[0]) * f, 2), round(a[1] + (b[1] - a[1]) * f, 2), 'other', '', '']); todo.append((st, draw(first['id'], 'order%d' % j), shops[-1]))
         shop_n += k
     new.append(record('infill-' + first['id'], 'apartments', ring, first, first['base'], H, levels, BRICK[int(draw(first['id'], 'brick') * len(BRICK))], shops, hide=100 + st if shop else 0))
     out.add(h['i']); homes_old += 1; homes_new += min(8, max(2, max(1, round(best.area * .8 / HOME)) * (levels - (1 if shop else 0))))
 
+# Which shop is what: the shops that open first (main streets, then by the share at which the menu shows them) choose first, and each
+# takes the trade that is missing most where it stands: the one whose nearest shop is farthest away, measured in its own spacing.
+have = {t: [] for t, _, _ in TRADES}
+for i, b in enumerate(B):
+    if i in out: continue
+    for q in b['shops']:
+        t = SAME.get(q[4], q[4]) or q[2]
+        if t in have: have[t].append((q[0], q[1]))
+for st, _, q in sorted(todo, key=lambda o: o[:2]):
+    best = max(TRADES, key=lambda T: (min((math.hypot(q[0] - x, q[1] - z) for x, z in have[T[0]]), default=1e5) / T[2], draw('%s,%s' % (q[0], q[1]), T[0])))
+    q[2], q[4] = best[1], best[0]; have[best[0]].append((q[0], q[1]))
 gone = {B[i]['id'] for i in out}; d['lots'] = [l for l in d['lots'] if l.get('house') not in gone]  # the driveways of the houses that went (suburb.py)
 d['buildings'] = [b for i, b in enumerate(B) if i not in out] + new
 if placed:
