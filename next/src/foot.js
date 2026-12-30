@@ -1,7 +1,8 @@
 // Off the bike: walking, asking people where they are going, and going into places.
 // What is real here: where the places are and what they are (the address book), and how far apart they are. Everything else is
-// invented and says so on screen: nobody knows where the people of Convent Glen walk, so each passer-by is given a trip between two
-// places of the address book (or home), never longer than a 15 minute walk (1,200 m at 80 m a minute, streets taken to be a quarter
+// invented and says so on screen: nobody knows where the people of Convent Glen walk, so each passer-by is given a home near by and a
+// trip between it and a place of the address book: the nearest of its kind to that home (15 in 100 prefer the second nearest), never
+// longer than a 15 minute walk (1,200 m at 80 m a minute, streets taken to be a quarter
 // longer than the straight line, as in the village test of src/amenity.js). The rooms are in src/rooms.js.
 import { clamp, damp, hash, angleTo } from './data.js';
 import { land, level } from './land.js';
@@ -12,7 +13,7 @@ import { tr, metres } from './lang.js';
 import { title, kindName, CATS } from './amenity.js';
 import { roomOf, build } from './rooms.js';
 
-const WALK = 80, LONGEST = 1200, BEND = 1.25, REACH = LONGEST / BEND, DEEP = -60; // the room lies far under the street
+const PREFER = .15, WALK = 80, LONGEST = 1200, BEND = 1.25, REACH = LONGEST / BEND, DEEP = -60; // the room lies far under the street
 const mins = m => Math.max(1, Math.round(m / WALK));
 const el = (t, c, p, h) => { const e = document.createElement(t); if (c) e.className = c; if (h !== undefined) e.innerHTML = h; p?.append(e); return e; };
 const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
@@ -79,24 +80,26 @@ export class Foot {
   /** The trip of a passer-by: made up once from who they are and where they walk, and the same every time one asks. */
   trip(q) {
     if (q.trip) return q.trip; const P = (this.amen()?.places || []).filter(o => o.kind !== 'bus'), fx = Math.sin(q.yaw), fz = -Math.cos(q.yaw), n = q.n || 1, wait = q.spot?.how === 'bus';
-    const all = P.map(o => { const dx = o.x - q.x, dz = o.z - q.z, d = Math.hypot(dx, dz); return { o, d, f: (dx * fx + dz * fz) / (d || 1) }; }).filter(c => c.d > 25 && c.d < REACH - 80);
-    const ahead = all.filter(c => c.f > .1 && c.d < 620), behind = all.filter(c => c.f < -.1), pick = (L, k) => L.length ? L[Math.floor(hash(n, k) * L.length)] : null;
-    const home = lim => ({ home: 1, d: clamp(70 + hash(n, 44) * 330, 40, Math.max(45, lim)) });
+    const kinds = new Map(); for (const o of P) { let L = kinds.get(o.kind); if (!L) kinds.set(o.kind, L = []); L.push(o); }
+    const h = 70 + hash(n, 44) * 330, lat = (hash(n, 46) - .5) * 120, pick = (L, k) => L.length ? L[Math.floor(hash(n, k) * L.length)] : null;
+    /** Where this person would go from a home at (hx, hz): for every kind of place the one nearest to that home, and now and then (PREFER) the second nearest, which they like better. side: 1 for places ahead of them, -1 for places behind. */
+    const errands = (hx, hz, side) => { const out = []; let i = 0; for (const [, L] of kinds) { i++; const S = L.map(o => [Math.hypot(o.x - hx, o.z - hz), o]).sort((a, b) => a[0] - b[0]), second = S.length > 1 && hash(n, 70 + i) < PREFER, o = S[second ? 1 : 0][1], dx = o.x - q.x, dz = o.z - q.z, d = Math.hypot(dx, dz); if (d > 25 && d < 700 && (dx * fx + dz * fz) / d * side > .1 && d + h <= REACH) out.push({ o, d, best: !second }); } return out; };
+    const out = errands(q.x - fx * h + fz * lat, q.z - fz * h - fx * lat, 1), back = errands(q.x + fx * h + fz * lat, q.z + fz * h - fx * lat, -1), home = { home: 1, d: h };
     let to = null, from = null;
-    if (wait) { to = { bus: 1, d: 0 }; from = hash(n, 41) < .5 ? pick(behind.filter(c => c.d < REACH), 42) || pick(all, 42) : null; from ||= home(REACH); }
-    else if (hash(n, 40) < .25 && all.length) { from = pick(behind, 42) || pick(all, 42); to = home(REACH - from.d); } // on the way home
-    else { to = pick(ahead, 43); if (to) { const room = REACH - to.d; from = hash(n, 41) < .55 ? null : pick(behind.filter(c => c.d < room && c.o !== to.o && title(c.o) !== title(to.o)), 42); from ||= home(room); } }
+    if (wait) { to = { bus: 1, d: 0 }; from = home; }
+    else if (back.length && (hash(n, 40) < .3 || !out.length)) { from = pick(back, 42); to = home; } // on the way home
+    else if (out.length) { to = pick(out, 43); from = home; }
     if (!to) return q.trip = { stroll: Math.round((400 + hash(n, 45) * 700) / 10) * 10 }; const go = to.d * BEND, done = from.d * BEND; return q.trip = { to, from, go, done, all: Math.min(LONGEST, go + done) };
   }
   ask(q) {
-    const T = q.indoors ? {} : this.trip(q), name = c => c.home ? tr('Home', 'La maison') : c.bus ? tr('The bus stop, right here', 'L’arrêt d’autobus, ici même') : `${esc(title(c.o))}${c.o.name ? ` <i>(${esc(kindName(c.o.kind))})</i>` : ''}${c.o.street ? tr(`, on ${esc(c.o.street)}`, `, ${esc(c.o.street)}`) : ''}`, far = m => `${metres(m)}, ${tr('about', 'environ')} ${mins(m)} min ${tr('on foot', 'à pied')}`;
+    const T = q.indoors ? {} : this.trip(q), name = c => c.home ? tr('Home', 'La maison') : c.bus ? tr('The bus stop, right here', 'L’arrêt d’autobus, ici même') : `${esc(title(c.o))}${c.o.name ? ` <i>(${esc(kindName(c.o.kind))})</i>` : ''}${c.o.street ? tr(`, on ${esc(c.o.street)}`, `, ${esc(c.o.street)}`) : ''}`, far = m => `${metres(m)}, ${tr('about', 'environ')} ${mins(m)} min ${tr('on foot', 'à pied')}`, why = c => c.o ? `<br><span class="why">${c.best ? tr(`The nearest ${esc(kindName(c.o.kind)).toLowerCase()} to their home`, `Le plus près de chez cette personne (${esc(kindName(c.o.kind)).toLowerCase()})`) : tr(`Not the nearest ${esc(kindName(c.o.kind)).toLowerCase()} to their home: they like this one better`, `Pas le plus près de chez cette personne (${esc(kindName(c.o.kind)).toLowerCase()}) : c’est son préféré`)}</span>` : '';
     let h = `<b>${q.indoors ? tr('You asked someone here', 'Vous avez demandé à quelqu’un ici') : tr('You asked a passer-by', 'Vous avez demandé à une personne')}</b>`;
     if (q.indoors) { const m = Math.round((90 + hash(q.n || 1, 61) * (LONGEST - 110)) / 10) * 10, w = esc(title(q.place)), say = q.role === 'staff' ? tr(`“I work here at ${w}.”`, `« Je travaille ici : ${w}. »`) : q.role === 'speaker' ? tr('“I’m speaking here tonight.”', '« Je prends la parole ici ce soir. »') : tr(`“I came to ${w}.”`, `« Je suis venu ici : ${w}. »`);
-      h += `<p>${say}</p><dl><dt>${tr('Came from', 'Vient de')}</dt><dd>${tr('Home', 'La maison')}<br><span>${far(m)}</span></dd><dt>${tr('Going back', 'Retour')}</dt><dd><span>${tr('the same way', 'par le même chemin')}: ${far(m)}</span></dd></dl>`; }
+      const near = hash(q.n || 1, 62) >= PREFER ? tr(' “It’s the closest one to my home.”', ' « C’est le plus près de chez moi. »') : tr(' “There is one closer to my home, but I like this one better.”', ' « Il y en a un plus près de chez moi, mais je préfère celui-ci. »'); h += `<p>${say}${q.role === 'guest' ? near : ''}</p><dl><dt>${tr('Came from', 'Vient de')}</dt><dd>${tr('Home', 'La maison')}<br><span>${far(m)}</span></dd><dt>${tr('Going back', 'Retour')}</dt><dd><span>${tr('the same way', 'par le même chemin')}: ${far(m)}</span></dd></dl>`; }
     else if (T.stroll) h += `<p>${tr(`“Just out for a walk around the block: ${far(T.stroll)}. Nothing I need is close enough to walk to from here.”`, `« Je fais juste le tour du pâté de maisons : ${far(T.stroll)}. Rien de ce qu’il me faut n’est assez près pour y aller à pied. »`)}</p>`;
     else { const sit = q.mode === 'sit' ? tr('“Just resting a minute.” ', '« Je me repose une minute. » ') : T.to.bus ? tr('“I’m waiting for the bus.” ', '« J’attends l’autobus. » ') : '';
-      h += `<p>${sit}</p><dl><dt>${tr('Going to', 'Va à')}</dt><dd>${name(T.to)}${T.to.bus ? '' : `<br><span>${far(T.go)} ${tr('from here', 'd’ici')}</span>`}</dd><dt>${tr('Coming from', 'Vient de')}</dt><dd>${name(T.from)}<br><span>${metres(T.done)} ${tr('back', 'derrière')}</span></dd><dt>${tr('Whole trip', 'Trajet entier')}</dt><dd><span>${far(T.all)}</span></dd></dl>`; }
-    h += `<em>${tr('Invented: the places and distances are from the map, the trip is made up. Every trip is a walk of 15 minutes or less.', 'Inventé : les lieux et les distances viennent de la carte, le trajet est imaginé. Chaque trajet est une marche de 15 minutes ou moins.')}</em>`;
+      h += `<p>${sit}</p><dl><dt>${tr('Going to', 'Va à')}</dt><dd>${name(T.to)}${T.to.bus ? '' : `<br><span>${far(T.go)} ${tr('from here', 'd’ici')}</span>`}${why(T.to)}</dd><dt>${tr('Coming from', 'Vient de')}</dt><dd>${name(T.from)}<br><span>${metres(T.done)} ${tr('back', 'derrière')}</span>${why(T.from)}</dd><dt>${tr('Whole trip', 'Trajet entier')}</dt><dd><span>${far(T.all)}</span></dd></dl>`; }
+    h += `<em>${tr('Invented: the places and distances are from the map, the trip is made up. People go to the nearest place of its kind, and every trip is a walk of 15 minutes or less.', 'Inventé : les lieux et les distances viennent de la carte, le trajet est imaginé. Les gens vont au lieu le plus près de chaque type, et chaque trajet est une marche de 15 minutes ou moins.')}</em>`;
     if (this.who && this.who !== q) this.release(); this.who = q; if (q.sp0 === undefined && q.mode !== 'cross' && !q.indoors) { q.sp0 = q.sp; q.sp = 0; } this.box.innerHTML = h; this.box.classList.remove('off'); const x = el('button', 'x', this.box, tr('Close', 'Fermer') + ' ✕'); x.onclick = e => { e.stopPropagation(); this.hush(); };
     if (!q.indoors && !T.stroll && !T.to.home && !T.to.bus && this.amen()) { const b = el('button', '', this.box, tr('Guide me there', 'Guidez-moi')); b.onclick = e => { e.stopPropagation(); this.amen().guide(T.to.o); this.hush(); }; }
   }
