@@ -42,7 +42,9 @@ village test for the spot you are at: which of 26 everyday needs are within a 15
 - **Add your own places.** The address book has "Add a place here": choose a kind (a café, a clinic, a hall, a park and so on) and it is placed where your bike stands, with a sign by the street. Your places count in the village test, the directions and the address book. They are kept in your browser, not in the map, and can be removed again.
 - **Walk, talk and go inside.** Stop and press E (or tap the line at the foot of the screen) to get off the bike and walk. Walk up to a passer-by to ask where they are going, where they have been and how far that is: every trip is a walk of 15 minutes or less between places of the address book. Walk up to a shop or community place to go in. The trips and the rooms are invented, and say so on screen (`next/src/foot.js`, `next/src/rooms.js`).
 - **Woonerf streets.** A switch on the Streets page turns every residential street (not the larger ones, and not the collectors Voyageur, Vineyard and Fortune Drive) into a Dutch living street: brick paving, planters on alternate sides that make the way bend, humps, a blue sign at each way in, and cars held to 15 km/h. Invented, not a plan (`next/src/woonerf.js`).
-- **Calmer streets in the map itself.** `next/tools/calm.py` rewrites the map before it is built: a marked crosswalk over every arm of every corner (the ride raises them all, collectors and boulevards included), a sidewalk along every street side that had none, Jeanne-d'Arc Boulevard and Orléans Boulevard with one lane for cars each way and a bike lane behind a kerb on each side (`next/src/calm.js`), and about 5,800 more trees along the streets and in the parks. All invented, not a plan.
+- **Calmer streets, each with a switch.** `next/tools/calm.py` writes `calm.txt` beside each map and `next/src/calm.js` draws it over the map as it is: a raised crosswalk over every arm of every corner, a sidewalk along every street side that had none, Jeanne-d'Arc Boulevard and Orléans Boulevard with one lane for cars each way and a bike lane on each side behind a raised island with planters and posts, and about 5,800 more trees (none, half or all). All invented, not a plan.
+- **Switches in groups and a master switch.** Every change is a toggle or a slider. The Streets page groups them (Walking, Cycling, Calm streets, Finding your way, Greenery), each group with its own switch. "All what-if changes: Off" at the top of the Ride and Streets pages puts the neighbourhood back to normal and remembers what was on.
+- **Compact screen.** The map, street plate, buttons and hints are smaller while riding (Ride page: Screen). Place signs are 1.6 times the size of a real one so they can be read from the saddle.
 [the village test of The New Orléans](https://theneworleans.ca/villagetest/).
 
 **What if: getting about** (menu, Ride tab).
@@ -91,7 +93,7 @@ Where the fork's own code is:
 | --- | --- |
 | Which area the map covers | `js/ottawa-frame.js`, `js/ottawa-area.js` |
 | Two-storey houses and driveways | `next/tools/suburb.py`, `next/src/facade/styles/suburb_house.js` |
-| Corner crosswalks, added sidewalks, boulevard bike lanes, extra trees | `next/tools/calm.py` (run after `suburb.py`), `next/src/calm.js` |
+| Corner crosswalks, added sidewalks, boulevard bike lanes, extra trees | `next/tools/calm.py` (writes `calm.txt` for each map), `next/src/calm.js` |
 | The apartment infill and halls, with every assumption listed | `next/tools/infill.py` |
 | One map per density step | `next/tools/density.sh`, `next/src/density.js` |
 | Address book, signs, paths, lamps, crossings | `next/tools/places.py`, `next/src/amenity.js` |

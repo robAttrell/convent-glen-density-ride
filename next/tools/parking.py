@@ -13,8 +13,14 @@ def stall(x, z, a, deep=DEEP, wide=WIDE):     # a: the way the car points
 def stalls(lots, ways, obstacles):
     """[x, z, the way a car points, 1 where the stall is at the curb of a street]"""
     tree = STRtree(obstacles); drive = [w for w in ways if w['line'] is not None and w['on'] and not w['up'] and w['kind'] in ('service', 'residential', 'unclassified', 'tertiary', 'secondary', 'primary', 'living_street')]; dtree = STRtree([w['line'] for w in drive]); out = []
-    for ring, side in lots:
+    for ring, side, *more in lots:
         if ring.is_empty or ring.area < 12: continue
+        if more and more[0]:        # a driveway (next/tools/suburb.py): [its two corners at the house, its two at the street]. One car, or two side by side, nose to the garage, clear of where a sidewalk runs
+            (ax, az), (bx, bz), (cx, cz), _ = more[0]; wide = math.hypot(bx - ax, bz - az); L = math.hypot(cx - bx, cz - bz)
+            if L < DEEP + 3.4 or wide < 2.4: continue
+            ux, uz = (bx - ax) / wide, (bz - az) / wide; nx, nz = (cx - bx) / L, (cz - bz) / L; yaw = math.atan2(-nz, -nx)
+            for f in ((.5,) if wide < 4.9 else (.27, .73)): out.append((ax + ux * wide * f + nx * (DEEP / 2 + .7), az + uz * wide * f + nz * (DEEP / 2 + .7), yaw, 0))
+            continue
         free = ring.buffer(.35, join_style=2); hit = [obstacles[i] for i in tree.query(free)]; near = [drive[i] for i in dtree.query(ring.buffer(1))]
         free = free.difference(unary_union(hit)) if hit else free; taken = []
         lanes = [] if side else [w for w in near if w['line'].intersection(ring).length > 4]

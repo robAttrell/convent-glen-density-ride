@@ -7,9 +7,11 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { land, hump } from './land.js';
 import { hash } from './data.js';
-import { mix } from './mix.js';
+import { mix, loaded, keepMix } from './mix.js';
 import { Woonerf } from './woonerf.js';
-import { mapFetch, shopShare } from './density.js';
+import { calm, sidewalks, Diet, trees, TREES } from './calm.js';
+import { more } from './buses.js';
+import { mapFetch, shopShare, density } from './density.js';
 import { tr, lang, metres } from './lang.js';
 import { TIMES } from './sky.js';
 
@@ -38,7 +40,7 @@ const mins = (d, v) => Math.max(1, Math.round(d / v)) + ' min';
 const el = (t, c, p, s) => { const e = document.createElement(t); if (c) e.className = c; if (s !== undefined) e.textContent = s; p?.append(e); return e; };
 const fit = (g, s, w, z, wt = 700) => { for (; z > 9; z -= 1) { g.font = `${wt} ${z}px ${FONT}`; if (g.measureText(s).width <= w) break; } return z; };
 // the raised crossings: metres above the road, half the length of the table, and where the ramps end
-const RISE = .13, A0 = 1.7, A1 = 3.1, hash2 = (a, b) => hash(a * 31 + 7, b * 17 + 3);
+const SIGN = 1.6, RISE = .13, A0 = 1.7, A1 = 3.1, hash2 = (a, b) => hash(a * 31 + 7, b * 17 + 3);
 /** Speckles a picture with lighter and darker grains, so that asphalt and concrete are not flat colour. */
 function grain(g, w, h, n, a) { for (let i = 0; i < n; i++) { const k = hash(i, 91); g.fillStyle = k < .5 ? `rgba(0,0,0,${a * (.4 + k)})` : `rgba(255,255,255,${a * k})`; g.fillRect(hash(i, 3) * w, hash(i, 5) * h, 1 + hash(i, 7) * 2, 1 + hash(i, 11) * 2); } }
 export const FEATURES = [
@@ -49,10 +51,17 @@ export const FEATURES = [
   ['lamps', 'Lit pathways at night', 'Sentiers éclairés la nuit', 'A lamp every 30 m in the grass beside the pathways that have none, reaching over the path. Choose Night as the time of day to see them shine.', 'Un lampadaire tous les 30 m dans l’herbe au bord des sentiers qui n’en ont pas, penché au-dessus du sentier. Choisissez Nuit comme heure pour les voir briller.'],
   ['raised', 'Raised and continuous crosswalks', 'Passages surélevés et continus', 'Each marked crossing becomes a paved table 13 cm above the road, with ramps like a speed hump. You feel it on the bike.', 'Chaque passage marqué devient un plateau pavé à 13 cm au-dessus de la chaussée, avec des rampes comme un dos d’âne. On le sent à vélo.'],
   ['woonerf', 'Woonerf on residential streets', 'Woonerf dans les rues résidentielles', 'Every residential street (not the larger ones) becomes a Dutch living street: brick paving, planters that make the way bend, humps, a sign at each way in, and cars held to 15 km/h. Invented, not a plan.', 'Chaque rue résidentielle (pas les plus grandes) devient une rue conviviale à la néerlandaise : pavés, bacs à plantes qui font serpenter la voie, dos d’âne, panneau à chaque entrée, et voitures à 15 km/h. Inventé, pas un plan.'],
+  ['sidewalks', 'Sidewalks on every street', 'Des trottoirs dans toutes les rues', 'A 1.8 m sidewalk at the kerb along every street side that has none today.', 'Un trottoir de 1,8 m le long de chaque côté de rue qui n’en a pas aujourd’hui.'],
+  ['corners', 'Raised crosswalks at every corner', 'Passages surélevés à chaque coin', 'A raised crosswalk over every arm of every corner where streets meet, collectors and boulevards included.', 'Un passage surélevé sur chaque branche de chaque carrefour, collectrices et boulevards compris.'],
+  ['diet', 'Boulevards: one lane each way, protected bike lanes', 'Boulevards : une voie par sens, pistes cyclables protégées', 'Jeanne-d’Arc and Orléans boulevards keep one car lane each way. The rest becomes a green bike lane on each side behind a raised island with planters and posts.', 'Les boulevards Jeanne-d’Arc et d’Orléans gardent une voie par sens. Le reste devient une piste cyclable verte de chaque côté, derrière un îlot surélevé avec bacs et poteaux.'],
   ['racks', 'Bike parking', 'Stationnement pour vélos', 'A group of bike stands at every shop front, park, school, hall and station.', 'Un groupe de supports à vélos devant chaque commerce, parc, école, salle et station.']];
 
+/** The switches in groups: each group has a switch of its own on the Streets page. */
+export const GROUPS = [['Walking', 'À pied', ['sidewalks', 'corners', 'raised', 'wide', 'lamps']], ['Cycling', 'À vélo', ['diet', 'racks']], ['Calm streets', 'Rues apaisées', ['woonerf']], ['Finding your way', 'S’orienter', ['signs', 'posts', 'nearby']]];
+const BEFORE = 'pedal-ottawa-before'; /* what was switched on when the master switch put the ride back to normal */
+
 export class Amenity {
-  constructor(o) { Object.assign(this, o); const s = this.ui.saved; this.S = s.urban = { signs: 1, posts: 1, nearby: 1, wide: 1, lamps: 1, raised: 1, racks: 1, woonerf: 1, ...(s.urban || {}) }; hump.at = (x, z) => Math.max(this.hump1 ? this.hump1(x, z) : 0, this.W ? this.W.rise(x, z) : 0); this.root = new THREE.Group(); this.root.name = 'amenity'; this.scene.add(this.root); this.parts = {}; this.places = []; this.t = 9; this.target = null; this.lang = lang.id; }
+  constructor(o) { Object.assign(this, o); const s = this.ui.saved; this.S = s.urban = { signs: 1, posts: 1, nearby: 1, wide: 1, lamps: 1, raised: 1, racks: 1, woonerf: 1, sidewalks: 1, corners: 1, diet: 1, ...(s.urban || {}) }; hump.at = (x, z) => Math.max(this.hump1 ? this.hump1(x, z) : 0, this.hump2 ? this.hump2(x, z) : 0, this.W ? this.W.rise(x, z) : 0); this.root = new THREE.Group(); this.root.name = 'amenity'; this.scene.add(this.root); this.parts = {}; this.places = []; this.t = 9; this.target = null; this.lang = lang.id; }
 
   async load() {
     let D; try { D = await (await mapFetch('places.txt')).json(); } catch { D = { places: [], paths: [], lamps: [], racks: [] }; } this.D = D;
@@ -75,13 +84,13 @@ export class Amenity {
   /** Turns one street feature on or off. Each is built the first time it is wanted. */
   set(k, v) { this.S[k] = v ? 1 : 0; this.ui.save(); this.apply(k); }
   make_woonerf() { return (this.W ||= new Woonerf(this.bike.s)).build(); }
-  apply(k) { const on = !!this.S[k]; if (k === 'wide') mix.wide = on ? 1 : 0; if (k === 'woonerf' && (on || this.W)) (this.W ||= new Woonerf(this.bike.s)).set(on); if (k === 'nearby') { this.nearEl.classList.toggle('off', !on); return; } if (on && !this.parts[k]) { try { this.parts[k] = this['make_' + k](); this.root.add(this.parts[k]); } catch (e) { console.warn('amenity', k, e); } } if (this.parts[k]) this.parts[k].visible = on; this.t = 9; }
+  apply(k) { const on = !!this.S[k]; if (k === 'wide') mix.wide = on ? 1 : 0; if (k === 'woonerf' && (on || this.W)) (this.W ||= new Woonerf(this.bike.s)).set(on); if (k === 'diet' && (on || this.diet)) (this.diet ||= new Diet(this.bike.s)).set(on); if (k === 'nearby') { this.nearEl.classList.toggle('off', !on); return; } if (on && !this.parts[k]) { try { this.parts[k] = this['make_' + k](); this.root.add(this.parts[k]); } catch (e) { console.warn('amenity', k, e); } } if (this.parts[k]) this.parts[k].visible = on; this.t = 9; }
 
   // ---------- signs: the nearest places get a framed board on two posts by the street, with a picture of what they are
   make_signs() {
     const G = new THREE.Group(), steel = new THREE.MeshStandardMaterial({ color: 0x2c3035, roughness: .55, metalness: .5 }), stone = new THREE.MeshStandardMaterial({ color: 0xb9b5aa, roughness: .95 });
     const frame = mergeGeometries([new THREE.BoxGeometry(2.12, .74, .07).translate(0, 2.5, 0), ...[-1, 1].flatMap(k => [new THREE.CylinderGeometry(.04, .04, 2.95, 10).translate(k * .98, 1.475, 0), new THREE.SphereGeometry(.055, 10, 6).translate(k * .98, 2.97, 0), new THREE.CylinderGeometry(.075, .075, .1, 10).translate(k * .98, .05, 0)])]), foot = new THREE.BoxGeometry(2.4, .08, .42).translate(0, .0, 0), board = new THREE.PlaneGeometry(2, .62); this.pool = [];
-    for (let i = 0; i < 26; i++) { const c = document.createElement('canvas'); c.width = 640; c.height = 198; const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; const face = new THREE.MeshStandardMaterial({ map, roughness: .5 }), g = new THREE.Group(), f = new THREE.Mesh(frame, steel), a = new THREE.Mesh(board, face), b = new THREE.Mesh(board, face); a.position.set(0, 2.5, .037); b.position.set(0, 2.5, -.037); b.rotation.y = Math.PI; f.castShadow = true; const ft = new THREE.Mesh(foot, stone); ft.receiveShadow = true; g.add(f, a, b, ft); g.visible = false; G.add(g); this.pool.push({ g, c, map, p: null }); }
+    for (let i = 0; i < 26; i++) { const c = document.createElement('canvas'); c.width = 640; c.height = 198; const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; const face = new THREE.MeshStandardMaterial({ map, roughness: .5 }), g = new THREE.Group(), f = new THREE.Mesh(frame, steel), a = new THREE.Mesh(board, face), b = new THREE.Mesh(board, face); a.position.set(0, 2.5, .037); b.position.set(0, 2.5, -.037); b.rotation.y = Math.PI; f.castShadow = true; const ft = new THREE.Mesh(foot, stone); ft.receiveShadow = true; g.add(f, a, b, ft); g.scale.setScalar(SIGN); /* larger than a real sign would be, to be read from the saddle well before one is there */ g.visible = false; G.add(g); this.pool.push({ g, c, map, p: null }); }
     return G;
   }
   /** A small white picture for each category, drawn in a box of side s with its middle at x, y. */
@@ -101,7 +110,7 @@ export class Amenity {
   }
   place() {
     const P = this.bike.pos, near = this.places.filter(p => p.kind !== 'bus').map(p => [(p.sx - P.x) ** 2 + (p.sz - P.z) ** 2, p]).filter(q => q[0] < 320 * 320).sort((a, b) => a[0] - b[0]).slice(0, this.pool.length).map(q => q[1]), want = new Set(near);
-    for (const o of this.pool) if (o.p && !want.has(o.p)) { o.p = null; o.g.visible = false; } const has = new Set(this.pool.map(o => o.p)); for (const p of near) { if (has.has(p)) continue; const o = this.pool.find(o => !o.p); if (!o) break; o.p = p; this.draw(o, p); o.g.position.set(p.sx, land(p.sx, p.sz) + .1, p.sz); o.g.rotation.y = p.a; o.g.visible = true; }
+    for (const o of this.pool) if (o.p && !want.has(o.p)) { o.p = null; o.g.visible = false; } const has = new Set(this.pool.map(o => o.p)); for (const p of near) { if (has.has(p)) continue; const o = this.pool.find(o => !o.p); if (!o) break; o.p = p; this.draw(o, p); o.g.position.set(p.sx, land(p.sx, p.sz) + .1 - (SIGN - 1) * 1.9 /* the larger board hangs where a real one would, not higher */, p.sz); o.g.rotation.y = p.a; o.g.visible = true; }
   }
 
   // ---------- fingerposts: at each community place, blades that point to the nearest others
@@ -140,7 +149,12 @@ export class Amenity {
   night() { const n = TIMES[this.ui.saved.time]?.night ?? 0; if (n === this.dark || !this.glow) return; this.dark = n; this.globe.emissiveIntensity = n > .05 ? 1 + n * 5 : 0; this.glow.opacity = .34 * n; this.pools.visible = n > .05; }
 
   // ---------- raised crossings: a table above the road over each marked crossing, with ramps like a speed hump; the bike rides up and over
-  make_raised() {
+  make_raised() { const r = this.raisedOver(this.cross); this.hump1 = (x, z) => this.S.raised ? r.at(x, z) : 0; return r.G; }
+  make_corners() { const L = [], c = calm.cross; for (let i = 0; i + 3 < c.length; i += 4) L.push({ x: c[i], z: c[i + 1], a: c[i + 2], w: c[i + 3] }); const r = this.raisedOver(L); this.hump2 = (x, z) => this.S.corners ? r.at(x, z) : 0; return r.G; }
+  make_sidewalks() { return sidewalks(); }
+  make_diet() { return this.diet.build(); }
+  /** Raised tables over a list of crossings [{ x, z, a: the way the street runs, w: its width }]: what is drawn, and how high the road stands at a spot. */
+  raisedOver(list) {
     const tops = [], ramps = [], skirts = [], H = RISE, tex = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); f(g); const m = new THREE.CanvasTexture(c); m.wrapS = m.wrapT = THREE.RepeatWrapping; m.colorSpace = THREE.SRGBColorSpace; m.anisotropy = 8; return m; };
     // the table: red pavers with white bars across it (one bar and one gap every 1.2 m) and a pale band at each end
     const top = tex(256, 256, g => { g.fillStyle = '#7d4a3a'; g.fillRect(0, 0, 256, 256); for (let j = 0; j < 16; j++) for (let i = -1; i < 9; i++) { const k = hash2(i, j); g.fillStyle = `rgb(${150 + k * 26 | 0},${84 + k * 18 | 0},${64 + k * 14 | 0})`; g.fillRect(i * 32 + (j % 2) * 16 + 1, j * 16 + 1, 30, 14); } g.fillStyle = '#f1efe6'; g.fillRect(0, 0, 256, 128); grain(g, 256, 256, 900, .07); g.fillStyle = '#d8d4c8'; g.fillRect(0, 0, 10, 256); g.fillRect(246, 0, 10, 256); });
@@ -148,12 +162,12 @@ export class Amenity {
     const ramp = tex(128, 128, g => { g.fillStyle = '#4a4c50'; g.fillRect(0, 0, 128, 128); grain(g, 128, 128, 700, .1); g.fillStyle = '#f1efe6'; g.beginPath(); g.moveTo(14, 24); g.lineTo(112, 64); g.lineTo(14, 104); g.closePath(); g.fill(); });
     const quad = (L, x, z, cs, sn, u0, u1, w, h0, h1, flip) => { const P = [], U = []; for (const [u, v, h, a] of [[u0, -w / 2, h0, 0], [u1, -w / 2, h1, 1], [u1, w / 2, h1, 1], [u0, w / 2, h0, 0]]) { const px = x + cs * u - sn * v, pz = z + sn * u + cs * v; P.push(px, land(px, pz) + h + .02, pz); U.push(flip ? 1 - a : a, v / 1.2); } const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); q.setIndex([0, 2, 1, 0, 3, 2]); q.computeVertexNormals(); L.push(q); };
     const wall = (x, z, cs, sn, v) => { const P = [], pts = [[-A1, 0], [-A0, H], [A0, H], [A1, 0]]; for (const [u, h] of pts) { const px = x + cs * u - sn * v, pz = z + sn * u + cs * v, y = land(px, pz); P.push(px, y + h + .02, pz, px, y - .05, pz); } const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(16), 2)); q.setIndex([0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5, 4, 5, 6, 6, 5, 7]); q.computeVertexNormals(); skirts.push(q); };
-    this.humps = new Map(); const cell = (x, z) => Math.floor(x / 16) * 9973 + Math.floor(z / 16);
-    for (const k of this.cross || []) { const cs = Math.cos(k.a), sn = Math.sin(k.a), w = Math.max(4, k.w + .3); quad(tops, k.x, k.z, cs, sn, -A0, A0, w, H, H); quad(ramps, k.x, k.z, cs, sn, -A1, -A0, w, 0, H); quad(ramps, k.x, k.z, cs, sn, A0, A1, w, H, 0, 1); wall(k.x, k.z, cs, sn, -w / 2); wall(k.x, k.z, cs, sn, w / 2);
-      const o = [k.x, k.z, cs, sn, w / 2], seen = new Set(); for (const [a, b] of [[0, 0], [-8, -8], [8, -8], [-8, 8], [8, 8], [0, 8], [0, -8], [8, 0], [-8, 0]]) { const c = cell(k.x + a, k.z + b); if (seen.has(c)) continue; seen.add(c); if (!this.humps.has(c)) this.humps.set(c, []); this.humps.get(c).push(o); } }
-    this.hump1 = (x, z) => { if (!this.S.raised) return 0; const L = this.humps.get(cell(x, z)); if (!L) return 0; let h = 0; for (const [ox, oz, cs, sn, hw] of L) { const dx = x - ox, dz = z - oz, v = Math.abs(-dx * sn + dz * cs); if (v > hw) continue; const u = Math.abs(dx * cs + dz * sn); if (u < A1) h = Math.max(h, u < A0 ? H : H * (A1 - u) / (A1 - A0)); } return h; };
+    const humps = new Map(), cell = (x, z) => Math.floor(x / 16) * 9973 + Math.floor(z / 16);
+    for (const k of list || []) { const cs = Math.cos(k.a), sn = Math.sin(k.a), w = Math.max(4, k.w + .3); quad(tops, k.x, k.z, cs, sn, -A0, A0, w, H, H); quad(ramps, k.x, k.z, cs, sn, -A1, -A0, w, 0, H); quad(ramps, k.x, k.z, cs, sn, A0, A1, w, H, 0, 1); wall(k.x, k.z, cs, sn, -w / 2); wall(k.x, k.z, cs, sn, w / 2);
+      const o = [k.x, k.z, cs, sn, w / 2], seen = new Set(); for (const [a, b] of [[0, 0], [-8, -8], [8, -8], [-8, 8], [8, 8], [0, 8], [0, -8], [8, 0], [-8, 0]]) { const c = cell(k.x + a, k.z + b); if (seen.has(c)) continue; seen.add(c); if (!humps.has(c)) humps.set(c, []); humps.get(c).push(o); } }
+    const at = (x, z) => { const L = humps.get(cell(x, z)); if (!L) return 0; let h = 0; for (const [ox, oz, cs, sn, hw] of L) { const dx = x - ox, dz = z - oz, v = Math.abs(-dx * sn + dz * cs); if (v > hw) continue; const u = Math.abs(dx * cs + dz * sn); if (u < A1) h = Math.max(h, u < A0 ? H : H * (A1 - u) / (A1 - A0)); } return h; };
     const G = new THREE.Group(), add = (L, m) => { if (!L.length) return; const q = new THREE.Mesh(mergeGeometries(L), m); q.receiveShadow = true; q.frustumCulled = false; G.add(q); }, off = { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 };
-    add(tops, new THREE.MeshStandardMaterial({ map: top, roughness: .9, ...off })); add(ramps, new THREE.MeshStandardMaterial({ map: ramp, roughness: .95, ...off })); add(skirts, new THREE.MeshStandardMaterial({ color: 0x8f8c84, roughness: .95, side: THREE.DoubleSide })); return G;
+    add(tops, new THREE.MeshStandardMaterial({ map: top, roughness: .9, ...off })); add(ramps, new THREE.MeshStandardMaterial({ map: ramp, roughness: .95, ...off })); add(skirts, new THREE.MeshStandardMaterial({ color: 0x8f8c84, roughness: .95, side: THREE.DoubleSide })); return { G, at };
   }
 
   // ---------- wide sidewalks and multi-use paths: ribbons laid over the ground along the ways. A path is plain asphalt with a yellow line down the middle
@@ -224,11 +238,26 @@ export class Amenity {
     const tabs = [[-1, tr('All', 'Tout'), all.length], ...CATS.map(([en, fr], c) => [c, tr(en, fr), all.filter(o => o.p.cat === c).length])].filter(t => t[2]).map(([k, t, n]) => { const b = el('button', '', chips, `${t} ${n}`); b.onclick = () => { cat = k; show(); }; return [k, b]; }); find.oninput = () => { word = find.value; show(); }; show();
     el('p', 'src', q, tr('Names and places of real shops, parks, churches and stops: © OpenStreetMap contributors (ODbL). The schools carry no name in this data. Entries marked “invented” belong to the what-if and exist nowhere.', 'Noms et emplacements des vrais commerces, parcs, églises et arrêts : © les contributeurs d’OpenStreetMap (ODbL). Les écoles n’ont pas de nom dans ces données. Les entrées marquées « inventé » appartiennent au scénario et n’existent nulle part.'));
   }
-  /** The menu: the street features, each with its switch. */
+  /** Is the ride the neighbourhood as it is: nothing of the what-if switched on. */
+  normal() { return !FEATURES.some(([k]) => this.S[k]) && !density && trees.share === 0 && more.times === 1 && ['cars', 'parked', 'bikes', 'walkers'].every(k => mix[k] === 1); }
+  /** The master switch. Off: everything of the what-if goes, and what was on is kept. On: it comes back as it was (all of it, where nothing was kept). */
+  master(on) {
+    const ui = this.ui, s = ui.saved; let d = density, sh = shopShare;
+    if (!on) { try { localStorage.setItem(BEFORE, JSON.stringify({ urban: { ...this.S }, mix: { cars: mix.cars, parked: mix.parked, bikes: mix.bikes, walkers: mix.walkers, limit: mix.limit }, buses: more.times, density, shops: shopShare, trees: trees.share })); } catch { /* then On brings everything */ }
+      for (const [k] of FEATURES) this.set(k, 0); Object.assign(mix, { cars: 1, parked: 1, bikes: 1, walkers: 1, limit: 20 }); more.times = s.buses = 1; trees.share = 0; d = 0; }
+    else { let b = null; try { b = JSON.parse(localStorage.getItem(BEFORE)); } catch { /* everything, then */ } for (const [k] of FEATURES) this.set(k, b?.urban ? b.urban[k] : 1); if (b?.mix) Object.assign(mix, b.mix); more.times = s.buses = b?.buses || 1; trees.share = TREES.includes(b?.trees) && b.trees ? b.trees : 1; d = b?.density ?? density; sh = b?.shops ?? shopShare; }
+    keepMix(); trees.keep(); ui.save(); this.A.mix?.(); if (d !== density || sh !== shopShare) return this.A.density(d, sh); if (mix.parked !== loaded.parked || trees.share !== trees.loaded) return location.reload(); ui.open();
+  }
+  /** The master switch as a row of the menu. */
+  masterRow(q) { const n = this.normal(), d = el('div', 'row feat master', q), t = el('span', '', d); el('b', '', t, tr('All what-if changes', 'Tous les changements « et si »')); el('small', '', t, n ? tr('Off: this is the neighbourhood as it is today. On brings back what you had.', 'Désactivé : voici le quartier tel qu’il est aujourd’hui. Activer ramène ce que vous aviez.') : tr('Off puts everything back to normal: streets, apartments, shops, buses, traffic and trees as they are today. The ride may load again.', 'Désactiver remet tout à la normale : rues, appartements, commerces, autobus, circulation et arbres tels qu’ils sont aujourd’hui. La balade peut se recharger.')); for (const [v, w] of [[1, tr('On', 'Oui')], [0, tr('Off: normal', 'Non : normal')]]) { const b = el('button', '', d, w); b.setAttribute('aria-pressed', n === !v); b.onclick = () => { if (n === !v) return; this.master(v); }; } }
+  /** The menu: the master switch, then the street features in groups, each group and each feature with its switch. */
   streets(q) {
-    el('p', 'lede', q, tr('Switch the features of a walkable, bikeable street on and off and ride through the difference. All of them are invented for this model: none is a plan of the City.', 'Activez ou désactivez les aménagements d’une rue faite pour marcher et rouler, et parcourez la différence. Tous sont inventés pour ce modèle : aucun n’est un projet de la Ville.'));
-    for (const [k, en, fr, den, dfr] of FEATURES) { const d = el('div', 'row feat', q), t = el('span', '', d); el('b', '', t, tr(en, fr)); el('small', '', t, tr(den, dfr)); for (const [v, s] of [[1, tr('On', 'Oui')], [0, tr('Off', 'Non')]]) { const b = el('button', '', d, s); b.setAttribute('aria-pressed', !!this.S[k] === !!v); b.onclick = () => { this.set(k, v); this.ui.open(); }; } }
+    el('p', 'lede', q, tr('Switch the features of a walkable, bikeable street on and off, one by one or a group at a time, and ride through the difference. All of them are invented for this model: none is a plan of the City.', 'Activez ou désactivez les aménagements d’une rue faite pour marcher et rouler, un par un ou par groupe, et parcourez la différence. Tous sont inventés pour ce modèle : aucun n’est un projet de la Ville.'));
+    this.masterRow(q); const onOff = (d, cur, set) => { for (const [v, w] of [[1, tr('On', 'Oui')], [0, tr('Off', 'Non')]]) { const b = el('button', '', d, w); b.setAttribute('aria-pressed', cur === v); b.onclick = () => { set(v); this.ui.open(); }; } }, F = Object.fromEntries(FEATURES.map(f => [f[0], f]));
+    for (const [en, fr, keys] of GROUPS) { const g = el('div', 'row feat grp', q), n = keys.filter(k => this.S[k]).length; el('h3', '', el('span', '', g), `${tr(en, fr)} (${n}/${keys.length})`); onOff(g, n === keys.length ? 1 : n ? -1 : 0, v => { for (const k of keys) this.set(k, v); });
+      for (const k of keys) { const [, e, f, den, dfr] = F[k], d = el('div', 'row feat', q), t = el('span', '', d); el('b', '', t, tr(e, f)); el('small', '', t, tr(den, dfr)); onOff(d, this.S[k] ? 1 : 0, v => this.set(k, v)); } }
+    { const g = el('div', 'row feat grp', q); el('h3', '', el('span', '', g), tr('Greenery', 'Verdure')); const d = el('div', 'row feat', q), t = el('span', '', d); el('b', '', t, tr('Extra trees', 'Arbres supplémentaires')); el('small', '', t, tr(`${Math.round(calm.trees.length / 6).toLocaleString('en-CA')} more trees along the streets and in the parks. A change loads the ride again.`, `${Math.round(calm.trees.length / 6).toLocaleString('fr-CA')} arbres de plus le long des rues et dans les parcs. Un changement recharge la balade.`)); for (const [v, w] of [[0, tr('None', 'Aucun')], [.5, tr('Half', 'La moitié')], [1, tr('All', 'Tous')]]) { const b = el('button', '', d, w); b.setAttribute('aria-pressed', trees.share === v); b.onclick = () => { if (trees.share === v) return; trees.share = v; trees.keep(); this.ui.save(); location.reload(); }; } }
     const d = el('div', 'row feat', q), t = el('span', '', d); el('b', '', t, tr('See it at night', 'Voir de nuit')); el('small', '', t, tr('The path lamps only shine when it is dark.', 'Les lampadaires des sentiers ne brillent que dans le noir.')); const night = this.ui.saved.time === 'night'; el('button', '', d, night ? tr('Back to midday', 'Retour à midi') : tr('Switch to night', 'Passer à la nuit')).onclick = () => { this.ui.saved.time = night ? 'noon' : 'night'; this.A.weather(); this.ui.save(); this.ui.open(); };
-    { const a = el('div', 'row', q); el('button', '', a, tr('All on', 'Tout activer')).onclick = () => { for (const [k] of FEATURES) this.set(k, 1); this.ui.open(); }; el('button', '', a, tr('All off: the streets as they are', 'Tout désactiver : les rues telles qu’elles sont')).onclick = () => { for (const [k] of FEATURES) this.set(k, 0); this.ui.open(); }; }
+    el('p', 'src', q, tr('Apartments, shops, buses, traffic, parked cars, bikes, pedestrians and the path speed limit have their sliders on the Ride page.', 'Les appartements, commerces, autobus, la circulation, les voitures stationnées, les vélos, les piétons et la limite sur les sentiers ont leurs curseurs à la page Balade.'));
   }
 }
