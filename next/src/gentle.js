@@ -4,7 +4,7 @@
 //   2  lightest: nearer still, with fewer cars and people, the largest pictures at a quarter, the lamps' light close by only, and fewer pixels
 // No browser says how much memory a page may use, nor why it stopped one. So every step of the start is noted (localStorage). A note that is still open the next time means that the page was stopped there.
 // Then the ride starts one level lighter, and after the lightest it says so instead of trying for ever. ?gentle=0, 1 or 2 picks a level, for the checks.
-const KEY = 'pedal-ottawa-start', page = typeof document !== 'undefined' && typeof localStorage !== 'undefined' && typeof location !== 'undefined', DAY = 864e5;
+const KEY = 'pedal-ottawa-start', page = typeof document !== 'undefined' && (() => { try { return typeof localStorage !== 'undefined'; } catch { return false; } })() && typeof location !== 'undefined', DAY = 864e5;
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }, keep = n => { try { localStorage.setItem(KEY, JSON.stringify(n)); return true; } catch { return false; } };
 
 /** An iPad says that it is a Mac, but no Mac has a touch screen. */
