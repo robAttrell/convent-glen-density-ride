@@ -8,6 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { land, hump } from './land.js';
 import { hash } from './data.js';
 import { mix } from './mix.js';
+import { Woonerf } from './woonerf.js';
 import { mapFetch, shopShare } from './density.js';
 import { tr, lang, metres } from './lang.js';
 import { TIMES } from './sky.js';
@@ -47,10 +48,11 @@ export const FEATURES = [
   ['wide', 'Wide sidewalks and multi-use paths', 'Trottoirs larges et sentiers polyvalents', 'Sidewalks become 3 m wide. Pathways become asphalt paths at least 4 m wide with a yellow centre line.', 'Les trottoirs passent à 3 m de large. Les sentiers deviennent des sentiers asphaltés d’au moins 4 m, avec une ligne médiane jaune.'],
   ['lamps', 'Lit pathways at night', 'Sentiers éclairés la nuit', 'A lamp every 30 m in the grass beside the pathways that have none, reaching over the path. Choose Night as the time of day to see them shine.', 'Un lampadaire tous les 30 m dans l’herbe au bord des sentiers qui n’en ont pas, penché au-dessus du sentier. Choisissez Nuit comme heure pour les voir briller.'],
   ['raised', 'Raised and continuous crosswalks', 'Passages surélevés et continus', 'Each marked crossing becomes a paved table 13 cm above the road, with ramps like a speed hump. You feel it on the bike.', 'Chaque passage marqué devient un plateau pavé à 13 cm au-dessus de la chaussée, avec des rampes comme un dos d’âne. On le sent à vélo.'],
+  ['woonerf', 'Woonerf on residential streets', 'Woonerf dans les rues résidentielles', 'Every residential street (not the larger ones) becomes a Dutch living street: brick paving, planters that make the way bend, humps, a sign at each way in, and cars held to 15 km/h. Invented, not a plan.', 'Chaque rue résidentielle (pas les plus grandes) devient une rue conviviale à la néerlandaise : pavés, bacs à plantes qui font serpenter la voie, dos d’âne, panneau à chaque entrée, et voitures à 15 km/h. Inventé, pas un plan.'],
   ['racks', 'Bike parking', 'Stationnement pour vélos', 'A group of bike stands at every shop front, park, school, hall and station.', 'Un groupe de supports à vélos devant chaque commerce, parc, école, salle et station.']];
 
 export class Amenity {
-  constructor(o) { Object.assign(this, o); const s = this.ui.saved; this.S = s.urban = { signs: 1, posts: 1, nearby: 1, wide: 1, lamps: 1, raised: 1, racks: 1, ...(s.urban || {}) }; this.root = new THREE.Group(); this.root.name = 'amenity'; this.scene.add(this.root); this.parts = {}; this.places = []; this.t = 9; this.target = null; this.lang = lang.id; }
+  constructor(o) { Object.assign(this, o); const s = this.ui.saved; this.S = s.urban = { signs: 1, posts: 1, nearby: 1, wide: 1, lamps: 1, raised: 1, racks: 1, woonerf: 1, ...(s.urban || {}) }; hump.at = (x, z) => Math.max(this.hump1 ? this.hump1(x, z) : 0, this.W ? this.W.rise(x, z) : 0); this.root = new THREE.Group(); this.root.name = 'amenity'; this.scene.add(this.root); this.parts = {}; this.places = []; this.t = 9; this.target = null; this.lang = lang.id; }
 
   async load() {
     let D; try { D = await (await mapFetch('places.txt')).json(); } catch { D = { places: [], paths: [], lamps: [], racks: [] }; } this.D = D;
@@ -72,7 +74,8 @@ export class Amenity {
     for (const [ax, az, bx, bz, h] of this.pg.get(Math.floor(x / 24) * 9973 + Math.floor(z / 24)) || []) { const dx = bx - ax, dz = bz - az, f = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(x - ax - dx * f, z - az - dz * f) < h) return true; } return false; }
   /** Turns one street feature on or off. Each is built the first time it is wanted. */
   set(k, v) { this.S[k] = v ? 1 : 0; this.ui.save(); this.apply(k); }
-  apply(k) { const on = !!this.S[k]; if (k === 'wide') mix.wide = on ? 1 : 0; if (k === 'nearby') { this.nearEl.classList.toggle('off', !on); return; } if (on && !this.parts[k]) { try { this.parts[k] = this['make_' + k](); this.root.add(this.parts[k]); } catch (e) { console.warn('amenity', k, e); } } if (this.parts[k]) this.parts[k].visible = on; this.t = 9; }
+  make_woonerf() { return (this.W ||= new Woonerf(this.bike.s)).build(); }
+  apply(k) { const on = !!this.S[k]; if (k === 'wide') mix.wide = on ? 1 : 0; if (k === 'woonerf' && (on || this.W)) (this.W ||= new Woonerf(this.bike.s)).set(on); if (k === 'nearby') { this.nearEl.classList.toggle('off', !on); return; } if (on && !this.parts[k]) { try { this.parts[k] = this['make_' + k](); this.root.add(this.parts[k]); } catch (e) { console.warn('amenity', k, e); } } if (this.parts[k]) this.parts[k].visible = on; this.t = 9; }
 
   // ---------- signs: the nearest places get a framed board on two posts by the street, with a picture of what they are
   make_signs() {
@@ -148,7 +151,7 @@ export class Amenity {
     this.humps = new Map(); const cell = (x, z) => Math.floor(x / 16) * 9973 + Math.floor(z / 16);
     for (const k of this.cross || []) { const cs = Math.cos(k.a), sn = Math.sin(k.a), w = Math.max(4, k.w + .3); quad(tops, k.x, k.z, cs, sn, -A0, A0, w, H, H); quad(ramps, k.x, k.z, cs, sn, -A1, -A0, w, 0, H); quad(ramps, k.x, k.z, cs, sn, A0, A1, w, H, 0, 1); wall(k.x, k.z, cs, sn, -w / 2); wall(k.x, k.z, cs, sn, w / 2);
       const o = [k.x, k.z, cs, sn, w / 2], seen = new Set(); for (const [a, b] of [[0, 0], [-8, -8], [8, -8], [-8, 8], [8, 8], [0, 8], [0, -8], [8, 0], [-8, 0]]) { const c = cell(k.x + a, k.z + b); if (seen.has(c)) continue; seen.add(c); if (!this.humps.has(c)) this.humps.set(c, []); this.humps.get(c).push(o); } }
-    hump.at = (x, z) => { if (!this.S.raised) return 0; const L = this.humps.get(cell(x, z)); if (!L) return 0; let h = 0; for (const [ox, oz, cs, sn, hw] of L) { const dx = x - ox, dz = z - oz, v = Math.abs(-dx * sn + dz * cs); if (v > hw) continue; const u = Math.abs(dx * cs + dz * sn); if (u < A1) h = Math.max(h, u < A0 ? H : H * (A1 - u) / (A1 - A0)); } return h; };
+    this.hump1 = (x, z) => { if (!this.S.raised) return 0; const L = this.humps.get(cell(x, z)); if (!L) return 0; let h = 0; for (const [ox, oz, cs, sn, hw] of L) { const dx = x - ox, dz = z - oz, v = Math.abs(-dx * sn + dz * cs); if (v > hw) continue; const u = Math.abs(dx * cs + dz * sn); if (u < A1) h = Math.max(h, u < A0 ? H : H * (A1 - u) / (A1 - A0)); } return h; };
     const G = new THREE.Group(), add = (L, m) => { if (!L.length) return; const q = new THREE.Mesh(mergeGeometries(L), m); q.receiveShadow = true; q.frustumCulled = false; G.add(q); }, off = { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 };
     add(tops, new THREE.MeshStandardMaterial({ map: top, roughness: .9, ...off })); add(ramps, new THREE.MeshStandardMaterial({ map: ramp, roughness: .95, ...off })); add(skirts, new THREE.MeshStandardMaterial({ color: 0x8f8c84, roughness: .95, side: THREE.DoubleSide })); return G;
   }
@@ -190,7 +193,7 @@ export class Amenity {
     const want = s + 30; let i = at; while (i < pts.length - 1 && cum[i] < want) i++; const f = cum[i] > cum[i - 1] ? Math.min(1, Math.max(0, (want - cum[i - 1]) / (cum[i] - cum[i - 1]))) : 1; return [cum[cum.length - 1] - s + best, [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f], best]; }
 
   update(dt, mode) {
-    const riding = mode === 'ride'; this.box.classList.toggle('off', !riding); if (lang.id !== this.lang) { this.lang = lang.id; this.words(); } this.t += dt; if (this.t < .4) return; this.t = 0; this.night(); if (this.S.signs && this.pool) this.place(); if (!riding) return;
+    const riding = mode === 'ride'; this.box.classList.toggle('off', !riding); if (lang.id !== this.lang) { this.lang = lang.id; this.words(); } this.t += dt; if (this.t < .4) return; this.t = 0; this.W?.park(); this.night(); if (this.S.signs && this.pool) this.place(); if (!riding) return;
     const P = this.bike.pos, yaw = this.bike.camYaw, turn = (x, z) => `rotate(${(Math.atan2(x - P.x, -(z - P.z)) - yaw).toFixed(2)}rad)`, p = this.target;
     if (p) { const far = Math.hypot(p.sx - P.x, p.sz - P.z); if (far < 14) { this.ui.toast(tr('You have arrived', 'Vous êtes arrivé'), title(p), '', 5000); this.guide(null); } else { let [left, next, off] = this.along(); if (off > 45 && (this.far = (this.far || 0) + 1) > 6) { this.far = 0; this.reroute(); [left, next] = this.along(); } left = Math.max(left, far); this.chip.querySelector('svg').style.transform = turn(...(far < 45 ? [p.sx, p.sz] : next)); this.chip.querySelector('span').textContent = `${metres(left)} · ${mins(left, RIDE)} ${tr('by bike', 'à vélo')}`; } }
     if (this.S.nearby) { const L = this.key.filter(q => q !== p).map(q => [Math.hypot(q.sx - P.x, q.sz - P.z), q]).sort((a, b) => a[0] - b[0]); this.rows.forEach((b, i) => { const q = L[i]; b.parentNode.style.display = q ? '' : 'none'; if (!q) return; b.p = q[1]; b.style.setProperty('--c', CATS[q[1].cat][2]); b.querySelector('svg').style.transform = turn(q[1].sx, q[1].sz); b.querySelector('b').textContent = title(q[1]); b.querySelector('span').textContent = metres(q[0]); }); }
