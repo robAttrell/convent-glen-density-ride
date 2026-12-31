@@ -21,7 +21,7 @@ export class Woonerf {
     this.s = S; this.on = false; this.planters = []; this.humps = []; this.gates = []; this.byEdge = new Map(); this.grid = new Map(); this.hgrid = new Map(); this.was = new Map(); this.edges = [];
     const room0 = (e, s) => S.parking ? S.parking.room(e, s) : (([a, b]) => [-a, b])(S.span(e));
     for (let e = 0; e < S.n; e++) {
-      if (S.rank[e] < 5 || S.rank[e] > 6 || S.up[e] || S.len[e] < 30 || S.w[e] < 4.5) continue; this.edges.push(e); const L = S.len[e], w = S.w[e], dep = Math.min(4.5, Math.max(1.3, w - 5.2)); // what is left for driving is 5.2 m, or less on a narrow street let k = hash(e, 3) < .5 ? 0 : 1;
+      if (S.rank[e] < 5 || S.rank[e] > 6 || S.up[e] || S.len[e] < 30 || S.w[e] < 4.5) continue; this.edges.push(e); const L = S.len[e], w = S.w[e], dep = Math.min(4.5, Math.max(1.3, w - 5.2)); /* what is left for driving is 5.2 m, or less on a narrow street */ let k = hash(e, 3) < .5 ? 0 : 1;
       const big = n => S.adj[n].some(q => S.rank[q] <= 4); if (big(S.a[e]) && L > 20) this.gate(e, 7, 1); if (big(S.b[e]) && L > 20) this.gate(e, L - 7, -1);
       for (let s = EDGE; s < L - EDGE + .01; s += GAP, k++) { const side = k % 2, o = S.at(e, s, {}), half = room0(e, s)[side]; if (half < w / 2 - .6) continue; /* a row of parked cars holds this kerb */
         const sg = side ? 1 : -1, c = sg * (half - dep / 2 - .05), x = o.x - o.dz * c, z = o.z + o.dx * c, P = { e, s, side, half, dep, x, z, dx: o.dx, dz: o.dz, tree: hash(e, k + 9) < .55 }; this.planters.push(P); let B = this.byEdge.get(e); if (!B) this.byEdge.set(e, B = []); B.push(P); const g = cellOf(x, z); for (const d of [0, 1, -1, 9973, -9973, 9974, -9974, 9972, -9972]) { let G = this.grid.get(g + d); if (!G) this.grid.set(g + d, G = []); G.push(P); }
