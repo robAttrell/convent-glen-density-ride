@@ -104,7 +104,7 @@ export class Props {
   walking(o, t) { const p = (t + (o.group ??= this.s.group(o.raw, o.x, o.z)) * 17) % 34; return p < 7 ? 2 : p < 13 ? 1 : 0; }
   signals(x, z, t, all) {
     const S = this.s, D = this.D ??= new THREE.Object3D(), C = this.C ??= new THREE.Color(), m = this.lights, W = this.walks, k = [0, 0]; let n = 0; D.scale.setScalar(1);
-    if (!all) for (const o of this.sigGrid.near(x, z, 340)) { const d = Math.hypot(o.x - x, o.z - z); if (d > 340 || n > 2390 || !o.heads) continue; const st = lightState(o.group ??= S.group(o.raw, o.x, o.z), t); D.rotation.set(0, -o.yaw, 0);
+    if (!all) for (const o of this.sigGrid.near(x, z, 340)) { const d = Math.hypot(o.x - x, o.z - z); if (d > 340 || n > 2390 || !o.heads || S.dark && S.dark(o.x, o.z) /* a roundabout took the place of these lights (next/src/boulevard.js) */) continue; const st = lightState(o.group ??= S.group(o.raw, o.x, o.z), t); D.rotation.set(0, -o.yaw, 0);
       for (const [hx, hy, hz] of o.heads) for (let i = 0; i < 3; i++) { const b = i === st ? 2.6 : .04, c = LIT[i]; D.position.set(hx - Math.sin(o.yaw) * GLASS, hy + (1 - i) * STEP, hz + Math.cos(o.yaw) * GLASS); D.updateMatrix(); m.setMatrixAt(n, D.matrix); m.setColorAt(n++, C.setRGB(c[0] * b, c[1] * b, c[2] * b)); }
       const w = this.walking(o, t); if (d < 130 && !(w === 1 && t % 1 > .5)) { const i = w === 2 ? 1 : 0; if (k[i] < 160) { D.position.set(...o.walk); D.updateMatrix(); W[i].setMatrixAt(k[i]++, D.matrix); } } }
     m.count = n; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; for (const i of [0, 1]) { W[i].count = k[i]; W[i].instanceMatrix.needsUpdate = true; }

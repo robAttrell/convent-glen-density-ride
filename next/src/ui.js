@@ -15,7 +15,7 @@ const KEYS = () => [['W', tr('Pedal', 'Pédaler')], ['A D', tr('Steer', 'Tourner
 
 export class UI {
   constructor(root, A) {
-    this.root = root; this.A = A; let s = {}; try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {} this.saved = Object.assign(structuredClone(BLANK), s); root.classList.toggle('lean', this.saved.lean !== 0); /* the compact screen, unless Full size was chosen */ more.times = BUS.includes(+this.saved.buses) ? +this.saved.buses : 1; this.saved.city = 1; /* the shares of src/mix.js took the place of the Traffic row */ this.shots = {}; try { this.shots = JSON.parse(localStorage.getItem(KEY + '-shots')) || {}; } catch {}
+    this.root = root; this.A = A; let s = {}; try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {} this.saved = Object.assign(structuredClone(BLANK), s); root.classList.toggle('lean', this.saved.lean !== 0); /* the compact screen, unless Full size was chosen */ if (this.saved.v !== 2) { this.saved.v = 2; this.saved.buses = 4; } /* the ride starts with four times the buses; a choice kept before that is let go once */ more.times = BUS.includes(+this.saved.buses) ? +this.saved.buses : 4; this.saved.city = 1; /* the shares of src/mix.js took the place of the Traffic row */ this.shots = {}; try { this.shots = JSON.parse(localStorage.getItem(KEY + '-shots')) || {}; } catch {}
     this.loadEl = root.querySelector('.load'); speak(this.saved.lang); this.head();
   }
   /** The loading screen's title and the page's own, in the language of the day. */
