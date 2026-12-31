@@ -8,3 +8,5 @@ for (const d of fs.readdirSync(data).filter(f => /^d\d+$/.test(f) && fs.statSync
   const head = Buffer.from(JSON.stringify(files)), n = Buffer.alloc(8); n.write('DNS1', 0, 'latin1'); n.writeUInt32LE(head.length, 4);
   fs.writeFileSync(path.join(data, d + '.z'), Buffer.concat([n, head, ...parts])); fs.rmSync(dir, { recursive: true }); console.log(d + '.z', names.length, 'files', ((at + head.length + 8) / 1e6).toFixed(2), 'MB');
 }
+// Some company web filters cut off files that end in .z: the built copy keeps them as .dat, and src/net.js asks for those.
+let renamed = 0; for (const f of fs.readdirSync(data, { recursive: true })) if (String(f).endsWith('.z')) { const a = path.join(data, String(f)); fs.renameSync(a, a.slice(0, -2) + '.dat'); renamed++; } console.log(renamed, 'files renamed to .dat');

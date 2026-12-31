@@ -14,6 +14,6 @@ export function tooMuch(o = {}) {
 /** Which sorts of file this network lets through: asked one by one, and written under the detail (for whoever reports it). */
 async function probe(how) {
   const data = './data/', css = document.querySelector('link[rel=stylesheet]')?.href;
-  const list = [['page style', css], ['picture .webp', data + 'sky-morning.webp'], ['text .txt', data + 'places.txt'], ['small packed .z', data + 'french.z'], ['map .z', data + 'd20.z']], out = [];
+  const list = [['page style', css], ['picture .webp', data + 'sky-morning.webp'], ['text .txt', data + 'places.txt'], ['small packed .dat', data + 'french.z'], ['map .dat', data + 'd20.z']], out = [];
   for (const [n, u] of list) { if (!u) continue; try { const r = await fetch(u, { cache: 'no-store' }); await r.arrayBuffer(); out.push(n + ': ' + (r.ok ? 'ok' : r.status)); } catch (e) { out.push(n + ': BLOCKED (' + String(e?.message || e).slice(0, 40) + ')'); } how.textContent = how.textContent.split(' | Files: ')[0] + ' | Files: ' + out.join('; '); }
 }
