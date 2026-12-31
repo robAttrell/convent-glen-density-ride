@@ -13,7 +13,7 @@ import { tr, metres } from './lang.js';
 import { title, kindName, CATS } from './amenity.js';
 import { roomOf, build } from './rooms.js';
 
-const PREFER = .15, WALK = 80, LONGEST = 1200, BEND = 1.25, REACH = LONGEST / BEND, DEEP = -60; // the room lies far under the street
+const PREFER = .15, WALK = 80, LONGEST = 1200, BEND = 1.25, REACH = LONGEST / BEND, DEEP = -66; // the room lies far under the street
 const mins = m => Math.max(1, Math.round(m / WALK));
 const el = (t, c, p, h) => { const e = document.createElement(t); if (c) e.className = c; if (h !== undefined) e.innerHTML = h; p?.append(e); return e; };
 const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
