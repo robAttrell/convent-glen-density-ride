@@ -16,13 +16,21 @@ import { tr } from './lang.js';
 const GAP = 24, EDGE = 13, LONG = 3.6, HUMP = .08, RUN = 1.7, SLOW = 15, CELL = 256;
 const cellOf = (x, z) => Math.floor(x / 24) * 9973 + Math.floor(z / 24);
 
+/* Collector streets that OpenStreetMap tags as residential: they stay ordinary streets. Voyageur Drive is a collector in the City of Ottawa's road centrelines (maps.ottawa.ca, Streets layer, SUBCLASS); Vineyard Drive and Fortune Drive carry OC Transpo bus routes (13 stops each in the timetable), counted as collectors here by our own judgment. */
+const COLLECTORS = new Set(['Voyageur Drive', 'Vineyard Drive', 'Fortune Drive']);
+/** A line [x, z, ...] without its first a metres and its last b metres. */
+function cut(p, a, b) {
+  if (!a && !b) return p; let T = 0; for (let i = 0; i + 3 < p.length; i += 2) T += Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]); const lo = a, hi = T - b, out = []; if (hi - lo < 1) return [];
+  let s = 0; for (let i = 0; i + 3 < p.length; i += 2) { const ax = p[i], az = p[i + 1], bx = p[i + 2], bz = p[i + 3], L = Math.hypot(bx - ax, bz - az); if (L > 0 && s + L > lo && s < hi) { const f0 = Math.max(0, (lo - s) / L), f1 = Math.min(1, (hi - s) / L); if (!out.length) out.push(ax + (bx - ax) * f0, az + (bz - az) * f0); out.push(ax + (bx - ax) * f1, az + (bz - az) * f1); } s += L; }
+  return out;
+}
 export class Woonerf {
   constructor(S) {
     this.s = S; this.on = false; this.planters = []; this.humps = []; this.gates = []; this.byEdge = new Map(); this.grid = new Map(); this.hgrid = new Map(); this.was = new Map(); this.edges = [];
     const room0 = (e, s) => S.parking ? S.parking.room(e, s) : (([a, b]) => [-a, b])(S.span(e));
     for (let e = 0; e < S.n; e++) {
-      if (S.rank[e] < 5 || S.rank[e] > 6 || S.up[e] || S.len[e] < 30 || S.w[e] < 4.5) continue; this.edges.push(e); const L = S.len[e], w = S.w[e], dep = Math.min(4.5, Math.max(1.3, w - 5.2)); /* what is left for driving is 5.2 m, or less on a narrow street */ let k = hash(e, 3) < .5 ? 0 : 1;
-      const big = n => S.adj[n].some(q => S.rank[q] <= 4); if (big(S.a[e]) && L > 20) this.gate(e, 7, 1); if (big(S.b[e]) && L > 20) this.gate(e, L - 7, -1);
+      if (S.rank[e] < 5 || S.rank[e] > 6 || S.up[e] || S.len[e] < 30 || S.w[e] < 4.5 || COLLECTORS.has(S.names[S.name[e] - 1])) continue; this.edges.push(e); const L = S.len[e], w = S.w[e], dep = Math.min(4.5, Math.max(1.3, w - 5.2)); /* what is left for driving is 5.2 m, or less on a narrow street */ let k = hash(e, 3) < .5 ? 0 : 1;
+      const big = n => S.adj[n].some(q => S.rank[q] <= 4 || COLLECTORS.has(S.names[S.name[q] - 1])); if (big(S.a[e]) && L > 20) this.gate(e, 7, 1); if (big(S.b[e]) && L > 20) this.gate(e, L - 7, -1);
       for (let s = EDGE; s < L - EDGE + .01; s += GAP, k++) { const side = k % 2, o = S.at(e, s, {}), half = room0(e, s)[side]; if (half < w / 2 - .6) continue; /* a row of parked cars holds this kerb */
         const sg = side ? 1 : -1, c = sg * (half - dep / 2 - .05), x = o.x - o.dz * c, z = o.z + o.dx * c, P = { e, s, side, half, dep, x, z, dx: o.dx, dz: o.dz, tree: hash(e, k + 9) < .55 }; this.planters.push(P); let B = this.byEdge.get(e); if (!B) this.byEdge.set(e, B = []); B.push(P); const g = cellOf(x, z); for (const d of [0, 1, -1, 9973, -9973, 9974, -9974, 9972, -9972]) { let G = this.grid.get(g + d); if (!G) this.grid.set(g + d, G = []); G.push(P); }
         if (k % 2 === 1 && s + GAP / 2 < L - EDGE) this.hump(e, s + GAP / 2); }
@@ -48,7 +56,8 @@ export class Woonerf {
     // the brick roadway, herringbone
     const brick = tex(256, 256, g => { g.fillStyle = '#6d5648'; g.fillRect(0, 0, 256, 256); for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) { const k = hash(i * 31 + j, 7), across = (i + j) % 2; g.fillStyle = `rgb(${138 + k * 34 | 0},${92 + k * 22 | 0},${74 + k * 18 | 0})`; if (across) g.fillRect(i * 16 + 1, j * 16 + 1, 30, 14); else g.fillRect(i * 16 + 1, j * 16 + 1, 14, 30); } });
     const cells = new Map(), into = (x, z) => { const k = Math.floor(x / CELL) * 9973 + Math.floor(z / CELL); let c = cells.get(k); if (!c) cells.set(k, c = { P: [], U: [], I: [], solid: [], ramps: [] }); return c; };
-    for (const e of this.edges) { const p = S.pts.of(e), W = S.w[e] - .15; let len = 0; for (let i = 0; i + 3 < p.length; i += 2) { const ax = p[i], az = p[i + 1], bx = p[i + 2], bz = p[i + 3], L = Math.hypot(bx - ax, bz - az); if (L < .05) continue; const nx = -(bz - az) / L * W / 2, nz = (bx - ax) / L * W / 2, n = Math.max(1, Math.ceil(L / 4)), c = into(ax, az);
+    const back = n => { let m = 0; for (const q of S.adj[n]) if (S.rank[q] <= 4 || COLLECTORS.has(S.names[S.name[q] - 1])) m = Math.max(m, S.w[q] / 2); return m; }; /* the paving stops at the edge of a larger street */
+    for (const e of this.edges) { const p = cut(S.pts.of(e), back(S.a[e]), back(S.b[e])), W = S.w[e] - .15; let len = 0; for (let i = 0; i + 3 < p.length; i += 2) { const ax = p[i], az = p[i + 1], bx = p[i + 2], bz = p[i + 3], L = Math.hypot(bx - ax, bz - az); if (L < .05) continue; const nx = -(bz - az) / L * W / 2, nz = (bx - ax) / L * W / 2, n = Math.max(1, Math.ceil(L / 4)), c = into(ax, az);
         for (let k = 0; k <= n; k++) { const f = k / n, x = ax + (bx - ax) * f, z = az + (bz - az) * f, v = (len + L * f) / 3.2, o = c.P.length / 3, h = this.riseAt(x, z); c.P.push(x + nx, land(x + nx, z + nz) + .035 + h, z + nz, x - nx, land(x - nx, z - nz) + .035 + h, z - nz); c.U.push(0, v, W / 3.2, v); if (k) c.I.push(o - 2, o, o - 1, o - 1, o, o + 1); } len += L; } }
     // planters: a steel box with earth in it, shrubs, and in every other one a small tree
     const col = (g, hex) => { const c = new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g.index ? g.toNonIndexed() : g; };
