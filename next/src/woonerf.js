@@ -37,7 +37,7 @@ export class Woonerf {
     }
   }
   hump(e, s) { const S = this.s, o = S.at(e, s, {}), H = [o.x, o.z, o.dx, o.dz, S.w[e] / 2]; this.humps.push(H); const g = cellOf(o.x, o.z); for (const d of [0, 1, -1, 9973, -9973, 9974, -9974, 9972, -9972]) { let G = this.hgrid.get(g + d); if (!G) this.hgrid.set(g + d, G = []); G.push(H); } }
-  gate(e, s, dir) { const S = this.s, o = S.at(e, s, {}), w = S.w[e] / 2 + .9; this.hump(e, s); this.gates.push({ x: o.x - o.dz * w * dir, z: o.z + o.dx * w * dir, yaw: Math.atan2(o.dx * dir, -o.dz * dir) }); }
+  gate(e, s, dir) { const S = this.s, o = S.at(e, s, {}), w = S.w[e] / 2 + .9; /* no hump here: the raised crosswalk at the corner does that (next/tools/calm.py) */ this.gates.push({ x: o.x - o.dz * w * dir, z: o.z + o.dx * w * dir, yaw: Math.atan2(o.dx * dir, -o.dz * dir) }); }
   /** How high the humps lift the road here. */
   rise(x, z) { if (!this.on) return 0; const L = this.hgrid.get(cellOf(x, z)); if (!L) return 0; let h = 0; for (const [ox, oz, dx, dz, hw] of L) { const rx = x - ox, rz = z - oz, v = Math.abs(-rx * dz + rz * dx); if (v > hw) continue; const u = Math.abs(rx * dx + rz * dz); if (u < RUN) h = Math.max(h, HUMP * .5 * (1 + Math.cos(Math.PI * u / RUN))); } return h; }
   /** Pushes whoever is at p (r wide) out of a planter. Returns what streets.resolve returns, or 0. */
