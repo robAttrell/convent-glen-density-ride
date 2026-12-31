@@ -41,6 +41,7 @@ library branch, bike shop and vet. Each new shop takes the kind that is most mis
 village test for the spot you are at: which of 26 everyday needs are within a 15 minute walk. The test follows
 - **Add your own places.** The address book has "Add a place here": choose a kind (a café, a clinic, a hall, a park and so on) and it is placed where your bike stands, with a sign by the street. Your places count in the village test, the directions and the address book. They are kept in your browser, not in the map, and can be removed again.
 - **Walk, talk and go inside.** Stop and press E (or tap the line at the foot of the screen) to get off the bike and walk. Walk up to a passer-by to ask where they are going, where they have been and how far that is: every trip is a walk of 15 minutes or less between places of the address book. Walk up to a shop or community place to go in. The trips and the rooms are invented, and say so on screen (`next/src/foot.js`, `next/src/rooms.js`).
+- **Woonerf streets.** A switch on the Streets page turns every residential street (not the larger ones) into a Dutch living street: brick paving, planters on alternate sides that make the way bend, humps, a blue sign at each way in, and cars held to 15 km/h. Invented, not a plan (`next/src/woonerf.js`).
 [the village test of The New Orléans](https://theneworleans.ca/villagetest/).
 
 **What if: getting about** (menu, Ride tab).
