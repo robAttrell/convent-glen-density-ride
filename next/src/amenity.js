@@ -9,7 +9,8 @@ import { land, hump } from './land.js';
 import { hash } from './data.js';
 import { mix, loaded, keepMix } from './mix.js';
 import { Woonerf } from './woonerf.js';
-import { calm, sidewalks, Diet, trees, TREES } from './calm.js';
+import { calm, sidewalks, trees, TREES } from './calm.js';
+import { Diet } from './boulevard.js';
 import { more } from './buses.js';
 import { mapFetch, shopShare, density } from './density.js';
 import { tr, lang, metres } from './lang.js';
@@ -53,7 +54,7 @@ export const FEATURES = [
   ['woonerf', 'Woonerf on residential streets', 'Woonerf dans les rues résidentielles', 'Every residential street (not the larger ones) becomes a Dutch living street: brick paving, planters that make the way bend, humps, a sign at each way in, and cars held to 15 km/h. Invented, not a plan.', 'Chaque rue résidentielle (pas les plus grandes) devient une rue conviviale à la néerlandaise : pavés, bacs à plantes qui font serpenter la voie, dos d’âne, panneau à chaque entrée, et voitures à 15 km/h. Inventé, pas un plan.'],
   ['sidewalks', 'Sidewalks on every street', 'Des trottoirs dans toutes les rues', 'A 1.8 m sidewalk at the kerb along every street side that has none today.', 'Un trottoir de 1,8 m le long de chaque côté de rue qui n’en a pas aujourd’hui.'],
   ['corners', 'Raised crosswalks at every corner', 'Passages surélevés à chaque coin', 'A raised crosswalk over every arm of every corner where streets meet, collectors and boulevards included.', 'Un passage surélevé sur chaque branche de chaque carrefour, collectrices et boulevards compris.'],
-  ['diet', 'Boulevards: one lane each way, protected bike lanes', 'Boulevards : une voie par sens, pistes cyclables protégées', 'Jeanne-d’Arc and Orléans boulevards keep one car lane each way. The rest becomes a green bike lane on each side behind a raised island with planters and posts.', 'Les boulevards Jeanne-d’Arc et d’Orléans gardent une voie par sens. Le reste devient une piste cyclable verte de chaque côté, derrière un îlot surélevé avec bacs et poteaux.'],
+  ['diet', 'Boulevards: Dutch design with roundabouts', 'Boulevards : aménagement néerlandais avec giratoires', 'Jeanne-d’Arc and Orléans boulevards keep one car lane each way with a planted strip between. Each side gets a red one-way bike lane behind a raised island, buses stop in pockets with the bike lane led behind the platform, and compact roundabouts with raised zebra crossings, refuges and a bike ring replace the big corners. Fewer crossings in between.', 'Les boulevards Jeanne-d’Arc et d’Orléans gardent une voie par sens et une bande plantée au milieu. De chaque côté, une piste cyclable rouge à sens unique derrière un îlot surélevé; les autobus s’arrêtent dans une encoche et la piste passe derrière le quai; des giratoires compacts avec passages surélevés, refuges et anneau cyclable remplacent les grands carrefours. Moins de traversées entre les deux.'],
   ['racks', 'Bike parking', 'Stationnement pour vélos', 'A group of bike stands at every shop front, park, school, hall and station.', 'Un groupe de supports à vélos devant chaque commerce, parc, école, salle et station.']];
 
 /** The switches in groups: each group has a switch of its own on the Streets page. */
@@ -84,7 +85,7 @@ export class Amenity {
   /** Turns one street feature on or off. Each is built the first time it is wanted. */
   set(k, v) { this.S[k] = v ? 1 : 0; this.ui.save(); this.apply(k); }
   make_woonerf() { return (this.W ||= new Woonerf(this.bike.s)).build(); }
-  apply(k) { const on = !!this.S[k]; if (k === 'wide') mix.wide = on ? 1 : 0; if (k === 'woonerf' && (on || this.W)) (this.W ||= new Woonerf(this.bike.s)).set(on); if (k === 'diet' && (on || this.diet)) (this.diet ||= new Diet(this.bike.s)).set(on); if (k === 'nearby') { this.nearEl.classList.toggle('off', !on); return; } if (on && !this.parts[k]) { try { this.parts[k] = this['make_' + k](); this.root.add(this.parts[k]); } catch (e) { console.warn('amenity', k, e); } } if (this.parts[k]) this.parts[k].visible = on; this.t = 9; }
+  apply(k) { const on = !!this.S[k]; if (k === 'wide') mix.wide = on ? 1 : 0; if (k === 'woonerf' && (on || this.W)) (this.W ||= new Woonerf(this.bike.s)).set(on); if (k === 'diet' && (on || this.diet)) { (this.diet ||= new Diet(this.bike.s, this.game)).set(on); for (const j of ['raised', 'corners']) if (this.parts[j]) { this.root.remove(this.parts[j]); this.parts[j].traverse(o => { o.geometry?.dispose(); }); delete this.parts[j]; if (this.S[j]) this.apply(j); } /* the crossings over the boulevards change with them */ } if (k === 'nearby') { this.nearEl.classList.toggle('off', !on); return; } if (on && !this.parts[k]) { try { this.parts[k] = this['make_' + k](); this.root.add(this.parts[k]); } catch (e) { console.warn('amenity', k, e); } } if (this.parts[k]) this.parts[k].visible = on; this.t = 9; }
 
   // ---------- signs: the nearest places get a framed board on two posts by the street, with a picture of what they are
   make_signs() {
@@ -149,8 +150,8 @@ export class Amenity {
   night() { const n = TIMES[this.ui.saved.time]?.night ?? 0; if (n === this.dark || !this.glow) return; this.dark = n; this.globe.emissiveIntensity = n > .05 ? 1 + n * 5 : 0; this.glow.opacity = .34 * n; this.pools.visible = n > .05; }
 
   // ---------- raised crossings: a table above the road over each marked crossing, with ramps like a speed hump; the bike rides up and over
-  make_raised() { const r = this.raisedOver(this.cross); this.hump1 = (x, z) => this.S.raised ? r.at(x, z) : 0; return r.G; }
-  make_corners() { const L = [], c = calm.cross; for (let i = 0; i + 3 < c.length; i += 4) L.push({ x: c[i], z: c[i + 1], a: c[i + 2], w: c[i + 3] }); const r = this.raisedOver(L); this.hump2 = (x, z) => this.S.corners ? r.at(x, z) : 0; return r.G; }
+  make_raised() { const r = this.raisedOver(this.diet ? this.diet.thin(this.cross) : this.cross); this.hump1 = (x, z) => this.S.raised ? r.at(x, z) : 0; return r.G; }
+  make_corners() { const L = [], c = calm.cross; for (let i = 0; i + 3 < c.length; i += 4) L.push({ x: c[i], z: c[i + 1], a: c[i + 2], w: c[i + 3] }); const r = this.raisedOver(this.diet ? this.diet.thin(L) : L); this.hump2 = (x, z) => this.S.corners ? r.at(x, z) : 0; return r.G; }
   make_sidewalks() { return sidewalks(); }
   make_diet() { return this.diet.build(); }
   /** Raised tables over a list of crossings [{ x, z, a: the way the street runs, w: its width }]: what is drawn, and how high the road stands at a spot. */

@@ -93,7 +93,8 @@ Where the fork's own code is:
 | --- | --- |
 | Which area the map covers | `js/ottawa-frame.js`, `js/ottawa-area.js` |
 | Two-storey houses and driveways | `next/tools/suburb.py`, `next/src/facade/styles/suburb_house.js` |
-| Corner crosswalks, added sidewalks, boulevard bike lanes, extra trees | `next/tools/calm.py` (writes `calm.txt` for each map), `next/src/calm.js` |
+| Corner crosswalks, added sidewalks, extra trees | `next/tools/calm.py` (writes `calm.txt` for each map), `next/src/calm.js` |
+| Boulevards as Dutch main streets: one car lane each way, red bike lanes, bus pockets, compact roundabouts | `next/src/boulevard.js` |
 | The apartment infill and halls, with every assumption listed | `next/tools/infill.py` |
 | One map per density step | `next/tools/density.sh`, `next/src/density.js` |
 | Address book, signs, paths, lamps, crossings | `next/tools/places.py`, `next/src/amenity.js` |
