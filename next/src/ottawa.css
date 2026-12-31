@@ -66,3 +66,20 @@
 .talk { padding-top: 40px; } .talk > b { position: absolute; top: 15px; left: 16px; } .talk button.x { position: absolute; top: 8px; right: 8px; margin: 0; padding: 6px 12px; background: #e6e2d8; color: #1c2126; font-weight: 700; }
 
 .talk dd span.why { display: block; font-size: 13px; color: #2c7a4b; }
+
+/* the master switch and the group switches of the Streets page */
+.card .row.master { border: 2px solid currentColor; border-radius: 10px; padding: 8px 10px; margin: 6px 0 12px; }
+.card .row.grp { margin-top: 14px; border-bottom: 1px solid rgba(128,128,128,.4); }
+.card .row.grp h3 { margin: 0; }
+
+/* The compact screen (Ride page: Screen): everything that stays on screen while riding is smaller and lets more of the street through */
+.lean .where { left: 10px; bottom: 10px; gap: 8px }
+.lean .mini { width: 70px; height: 70px; border-width: 2px }
+.lean .plate { padding: 4px 8px 3px; border-width: 1px; outline-width: 2px; max-width: 38vw; opacity: .88 }
+.lean .plate b { font-size: 14px } .lean .plate i { font-size: 10px; margin-top: 1px }
+.lean .where .near { display: none }
+.lean .speed { font-size: 30px; right: 14px; bottom: 10px; opacity: .9 } .lean .speed small { font-size: 12px; margin-left: 3px }
+.lean .top { right: 10px; top: 10px; gap: 6px } .lean .top button { height: 32px; padding: 0 11px; border-radius: 16px; font-size: 13px; background: #14161a99 }
+.lean .hint { padding: 5px 11px; font-size: 13px; bottom: 16%; background: #14161aa6 } .lean .hint kbd { min-width: 20px; font-size: 12px }
+.lean .wayf { left: 10px; top: 10px } .lean .wayf .near button { height: 24px; font-size: 12px; padding: 0 8px 0 4px; background: #f4f1e8b8 } .lean .wayf .near li:nth-child(n+3) { display: none }
+.lean .wayf .chip { padding: 4px 4px 4px 9px } .lean .wayf .chip b { font-size: 14px }

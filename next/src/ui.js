@@ -15,7 +15,7 @@ const KEYS = () => [['W', tr('Pedal', 'Pédaler')], ['A D', tr('Steer', 'Tourner
 
 export class UI {
   constructor(root, A) {
-    this.root = root; this.A = A; let s = {}; try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {} this.saved = Object.assign(structuredClone(BLANK), s); more.times = BUS.includes(+this.saved.buses) ? +this.saved.buses : 1; this.saved.city = 1; /* the shares of src/mix.js took the place of the Traffic row */ this.shots = {}; try { this.shots = JSON.parse(localStorage.getItem(KEY + '-shots')) || {}; } catch {}
+    this.root = root; this.A = A; let s = {}; try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {} this.saved = Object.assign(structuredClone(BLANK), s); root.classList.toggle('lean', this.saved.lean !== 0); /* the compact screen, unless Full size was chosen */ more.times = BUS.includes(+this.saved.buses) ? +this.saved.buses : 1; this.saved.city = 1; /* the shares of src/mix.js took the place of the Traffic row */ this.shots = {}; try { this.shots = JSON.parse(localStorage.getItem(KEY + '-shots')) || {}; } catch {}
     this.loadEl = root.querySelector('.load'); speak(this.saved.lang); this.head();
   }
   /** The loading screen's title and the page's own, in the language of the day. */
@@ -79,6 +79,8 @@ export class UI {
   }
   tab_ride(q) {
     const s = this.saved, A = this.A, row = (name, opts, cur, set) => { const d = el('div', 'row', '', q); text('span', '', name, d); for (const [k, t] of opts) { const b = text('button', '', t, d); b.setAttribute('aria-pressed', String(k) === String(cur)); b.onclick = () => { set(k); this.save(); this.open(); }; } }, of = L => Object.entries(L).map(([k, v]) => [k, named(v)]);
+    A.amen?.()?.masterRow(q);
+    row(tr('Screen', 'Écran'), [[1, tr('Compact', 'Compact')], [0, tr('Full size', 'Pleine taille')]], s.lean === 0 ? 0 : 1, k => { s.lean = +k; this.root.classList.toggle('lean', !!s.lean); });
     row(tr('Season', 'Saison'), of(SEASONS), s.season, k => { s.season = k; A.weather(); }); row(tr('Time of day', 'Heure'), of(TIMES), s.time, k => { s.time = k; A.weather(); }); row(tr('Weather', 'Météo'), of(WEATHERS), s.rain, k => { s.rain = +k; A.weather(); });
     { /* what if: src/density.js */ let d = density, sh = shopShare, L = []; const box = el('div', 'row', '', q); text('span', '', tr('What if: apartments', 'Et si : appartements'), box); const v = el('input', '', '', box); Object.assign(v, { type: 'range', min: 0, max: 100, step: 10 }); v.value = d; v.setAttribute('aria-label', tr('Share of the detached houses replaced by low-rise apartment buildings', 'Part des maisons individuelles remplacées par de petits immeubles d’appartements')); const out = text('b', '', '', box), go = text('button', '', tr('Apply', 'Appliquer'), box);
       const box2 = el('div', 'row', '', q); text('span', '', tr('Shops below them', 'Commerces au rez-de-chaussée'), box2); const bs = [[0, tr('None', 'Aucun')], [15, tr('Some', 'Quelques-uns')], [50, tr('Many', 'Beaucoup')]].map(([k, t]) => { const b = text('button', '', t, box2); b.onclick = () => { sh = k; show(); }; return [k, b]; }), note = text('p', '', '', q);
