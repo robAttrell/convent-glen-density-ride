@@ -17,6 +17,7 @@ import { tr, lang, metres } from './lang.js';
 import { TIMES } from './sky.js';
 import { plow } from './plow.js';
 import { clear } from './clear.js';
+import { by } from './gentle.js';
 
 export const CATS = [['Community', 'Vie communautaire', '#a8452a'], ['Parks and play', 'Parcs et jeux', '#2c7a4b'], ['Food and drink', 'Manger et boire', '#b06a12'], ['Shops and services', 'Commerces et services', '#1f5a9c'], ['Health', 'Santé', '#b0214f'], ['Transit', 'Transport en commun', '#4a5361']];
 const KINDS = { hall: ['Community hall, café and square', 'Salle communautaire, café et place'], worship: ['Place of worship', 'Lieu de culte'], centre: ['Community centre', 'Centre communautaire'], fire: ['Fire station', 'Caserne de pompiers'], school: ['School', 'École'], park: ['Park', 'Parc'], playground: ['Playground', 'Terrain de jeux'], pitch: ['Sports field', 'Terrain de sport'], station: ['O-Train station', 'Station de l’O-Train'], bus: ['Bus stop', 'Arrêt d’autobus'], parkride: ['Park and ride', 'Parc-o-bus'],
@@ -61,7 +62,7 @@ export const FEATURES = [
   ['racks', 'Bike parking', 'Stationnement pour vélos', 'A group of bike stands at every shop front, park, school, hall and station.', 'Un groupe de supports à vélos devant chaque commerce, parc, école, salle et station.']];
 
 /** The switches in groups: each group has a switch of its own on the Streets page. */
-/* How far away, in metres, the pieces of a layer are still drawn. */ const FAR = { racks: 200, lamps: 330, woonerf: 430, diet: 520, sidewalks: 520 };
+/* How far away, in metres, the pieces of a layer are still drawn. */ const CLOSER = by(1, .7, .55) /* nearer on a phone, where the city itself is built nearer too (src/gentle.js) */, FAR = { racks: 200 * CLOSER, lamps: 330 * CLOSER, woonerf: 430 * CLOSER, diet: 520 * CLOSER, sidewalks: 520 * CLOSER, raised: 380 * CLOSER, corners: 380 * CLOSER, wide: 520 * CLOSER, posts: 260 * CLOSER };
 /** The numbers 0 to n - 1 in lots, by the square of 256 m that at(i) lies in. */ const byCell = (n, at) => { const m = new Map(); for (let i = 0; i < n; i++) { const [x, z] = at(i), k = Math.floor(x / 256) * 9973 + Math.floor(z / 256); if (!m.has(k)) m.set(k, []); m.get(k).push(i); } return [...m.values()]; };
 export const GROUPS = [['Walking', 'À pied', ['sidewalks', 'corners', 'raised', 'wide', 'lamps', 'plow']], ['Cycling', 'À vélo', ['diet', 'racks']], ['Calm streets', 'Rues apaisées', ['woonerf']], ['Finding your way', 'S’orienter', ['signs', 'posts', 'nearby']]];
 const BEFORE = 'pedal-ottawa-before'; /* what was switched on when the master switch put the ride back to normal */
@@ -98,7 +99,7 @@ export class Amenity {
   /** Turns one street feature on or off. Each is built the first time it is wanted. */
   set(k, v) { this.S[k] = v ? 1 : 0; this.ui.save(); this.apply(k); }
   make_woonerf() { return (this.W ||= new Woonerf(this.bike.s)).build(); }
-  apply(k) { const on = !!this.S[k]; if (k === 'plow') { plow.set(on); return; } if (k === 'wide') mix.wide = on ? 1 : 0; if (k === 'woonerf' && (on || this.W)) (this.W ||= new Woonerf(this.bike.s)).set(on); if (k === 'diet' && (on || this.diet)) { (this.diet ||= new Diet(this.bike.s, this.game)).set(on); for (const j of ['raised', 'corners']) if (this.parts[j]) { this.root.remove(this.parts[j]); this.parts[j].traverse(o => { o.geometry?.dispose(); }); delete this.parts[j]; if (this.S[j]) this.apply(j); } /* the crossings over the boulevards change with them */ } if (k === 'nearby') { this.nearEl.classList.toggle('off', !on); return; } if (on && !this.parts[k]) { try { this.parts[k] = this['make_' + k](); this.root.add(this.parts[k]); } catch (e) { console.warn('amenity', k, e); } } if (this.parts[k]) this.parts[k].visible = on; this.t = 9; }
+  apply(k) { const on = !!this.S[k]; if (k === 'plow') { plow.set(on); return; } if (k === 'wide') mix.wide = on ? 1 : 0; if (k === 'woonerf' && (on || this.W)) (this.W ||= new Woonerf(this.bike.s)).set(on); if (k === 'diet' && (on || this.diet)) { (this.diet ||= new Diet(this.bike.s, this.game)).set(on); for (const j of ['raised', 'corners']) if (this.parts[j]) { this.root.remove(this.parts[j]); this.parts[j].traverse(o => { o.geometry?.dispose(); }); delete this.parts[j]; if (this.S[j]) this.apply(j); } /* the crossings over the boulevards change with them */ } if (k === 'nearby') { this.nearEl.classList.toggle('off', !on); return; } if (on && !this.parts[k]) { try { this.parts[k] = this['make_' + k](); this.parts[k].name ||= k; this.root.add(this.parts[k]); } catch (e) { console.warn('amenity', k, e); } } if (this.parts[k]) this.parts[k].visible = on; this.t = 9; }
 
   // ---------- signs: the nearest places get a framed board on two posts by the street, with a picture of what they are
   make_signs() {
