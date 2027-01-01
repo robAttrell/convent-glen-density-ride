@@ -13,7 +13,7 @@ import { tr, metres } from './lang.js';
 import { title, kindName, CATS } from './amenity.js';
 import { roomOf, build } from './rooms.js';
 
-const PREFER = .15, WALK = 80, LONGEST = 1200, BEND = 1.25, REACH = LONGEST / BEND, DEEP = -66; // the room lies far under the street
+const PREFER = .15, WALK = 80, LONGEST = 1200, BEND = 1.25, REACH = LONGEST / BEND, DEEP = -66, TALK = 1.52 /* 5 feet */, ENTER = 4.57 /* 15 feet */; // the room lies far under the street
 const mins = m => Math.max(1, Math.round(m / WALK));
 const el = (t, c, p, h) => { const e = document.createElement(t); if (c) e.className = c; if (h !== undefined) e.innerHTML = h; p?.append(e); return e; };
 const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
@@ -27,9 +27,11 @@ export class Foot {
   get on() { return !!this.B.afoot; }
   get people() { return this.traffic.people; }
   /** The passer-by one faces, close enough to speak to. */
-  facing() { const B = this.B, p = B.pos, a = B.camYaw + B.look, fx = Math.sin(a), fz = -Math.cos(a); let best = null, bd = 3.2; for (const q of this.people.p || []) { if (q.gone || q.ice || !q.indoors !== !this.room) continue; const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d < bd && (d < .9 || (dx * fx + dz * fz) / d > .45)) { bd = d; best = q; } } return best; }
-  /** The place whose door one is at: the nearest that has an inside, within 12 m of its sign or of the place itself. */
-  door() { const p = this.B.pos; let best = null, bd = 12; for (const q of this.amen()?.places || []) { if (!roomOf(q)) continue; const d = Math.min(Math.hypot(q.sx - p.x, q.sz - p.z), Math.hypot(q.x - p.x, q.z - p.z)); if (d < bd) { bd = d; best = q; } } return best; }
+  facing() { const B = this.B, p = B.pos, a = B.camYaw + B.look, fx = Math.sin(a), fz = -Math.cos(a); let best = null, bd = TALK; for (const q of this.people.p || []) { if (q.gone || q.ice || !q.indoors !== !this.room) continue; const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d < bd && (d < .35 || (dx * fx + dz * fz) / d > .7)) { bd = d; best = q; } /* within 5 feet and in front (Rob, 1 January 2027) */ } return best; }
+  /** The place one stands in front of: the outline of its building (places.txt) is met within 15 feet straight ahead (Rob, 1 January 2027). */
+door() { const B = this.B, p = B.pos, a = B.camYaw + B.look, fx = Math.sin(a), fz = -Math.cos(a);
+    /* how far straight ahead the outline r is met, or Infinity */ const ahead = r => { let m = Infinity; for (let i = 0, n = r.length; i < n; i += 2) { const ax = r[i] - p.x, az = r[i + 1] - p.z, dx = r[(i + 2) % n] - r[i], dz = r[(i + 3) % n] - r[i + 1], den = fx * dz - fz * dx; if (Math.abs(den) < 1e-9) continue; const t = (ax * dz - az * dx) / den, u = (ax * fz - az * fx) / den; if (t >= 0 && u >= 0 && u <= 1 && t < m) m = t; } return m; };
+    let best = null, bt = ENTER, bd = 1e9; for (const q of this.amen()?.places || []) { if (!roomOf(q)) continue; const dc = Math.hypot(q.x - p.x, q.z - p.z); let t; if (q.ring?.length > 5) { if (dc > 170) continue; t = ahead(q.ring); } else t = dc < ENTER && ((q.x - p.x) * fx + (q.z - p.z) * fz) / (dc || 1) > .7 ? dc : Infinity; /* a place added by hand has no outline: one faces the place itself */ if (t > ENTER) continue; const hx = p.x + fx * t, hz = p.z + fz * t, d = Math.min(Math.hypot(q.x - hx, q.z - hz), Math.hypot(q.sx - hx, q.sz - hz)); if (t < bt - .3 || Math.abs(t - bt) <= .3 && d < bd) { bt = Math.min(bt, t); bd = d; best = q; } /* several places in one building: the one nearest to the spot of wall one looks at */ } return best; }
   /** What E (or a tap on the line at the foot of the screen) would do now: { text, go } or null. */
   offer() {
     const B = this.B; if (this.busy || B.skates) return null;

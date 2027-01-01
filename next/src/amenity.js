@@ -72,7 +72,7 @@ export class Amenity {
 
   async load() {
     let D; try { D = await (await mapFetch('places.txt')).json(); } catch { D = { places: [], paths: [], lamps: [], racks: [] }; } this.D = D;
-    this.places = D.places.map(([x, z, cat, kind, name, street, inv, share, sx, sz, a], i) => ({ i, x, z, cat, kind, name, street, inv, share, sx, sz, a })).filter(p => !p.share || p.share <= shopShare);
+    this.places = D.places.map(([x, z, cat, kind, name, street, inv, share, sx, sz, a, ring], i) => ({ i, x, z, cat, kind, name, street, inv, share, sx, sz, a, ring: ring || [] })).filter(p => !p.share || p.share <= shopShare);
     { const o = { x: 0, z: 0 }; /* signs, posts and bike stands stand beside the pathways and at the side of the sidewalks (src/clear.js) */ for (const p of this.places) { o.x = p.sx; o.z = p.sz; if (clear.aside(o, .6)) { p.sx = o.x; p.sz = o.z; } } const R = D.racks; for (let i = 0; i + 2 < R.length; i += 3) { o.x = R[i]; o.z = R[i + 1]; if (clear.aside(o, 1.4)) { R[i] = o.x; R[i + 1] = o.z; } } }
     this.mine = []; try { this.mine = (JSON.parse(localStorage.getItem(MINE)) || []).filter(m => Array.isArray(m) && OWN[m[2]] !== undefined); } catch { /* none kept */ } for (const m of this.mine) this.places.push(this.own(m));
     this.keys();
