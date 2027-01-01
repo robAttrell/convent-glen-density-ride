@@ -153,6 +153,30 @@ for p in places:
     if any(bld[j].distance(Point(x, z)) < .6 for j in btree.query(Point(x, z).buffer(.6))): x, z = p[8] - math.sin(a) * 2.4, p[9] - math.cos(a) * 2.4
     racks += [round(x, 1), round(z, 1), a]
 
+# ---------- the outline of the building each place is in: on foot one has to face its wall to be asked in (src/foot.js)
+from shapely.ops import unary_union
+_whole = []; _part = []
+for bi, b in enumerate(d['buildings']):
+    ps = [Polygon(p['r']).buffer(0) for p in b['parts'] if len(p['r']) > 2]
+    _whole.append(ps)
+    _part += [(q, bi) for q in ps]
+_ptree = STRtree([q for q, _ in _part]) if _part else None
+_ring = {}
+def outline(x, z):
+    if _ptree is None: return []
+    pt = Point(x, z); best = None; bd = 8
+    for i in _ptree.query(pt.buffer(8)):
+        dd = _part[i][0].distance(pt)
+        if dd < bd: bd = dd; best = _part[i][1]
+    if best is None: return []
+    if best not in _ring:
+        u = unary_union(_whole[best]).simplify(.3)
+        g = max(u.geoms, key=lambda q: q.area) if u.geom_type == 'MultiPolygon' else u
+        _ring[best] = [round(v, 1) for xy in list(g.exterior.coords)[:-1] for v in xy] if g.geom_type == 'Polygon' and not g.is_empty else []
+    return _ring[best]
+for row in places:
+    row.append(outline(row[0], row[1]) if row[3] not in ('bus', 'park', 'playground', 'pitch') else [])
+
 json.dump({'v': 1, 'places': places, 'paths': paths, 'lamps': lamps, 'racks': racks}, open(OUT, 'w'), ensure_ascii=False, separators=(',', ':'))
 from collections import Counter
 print('places', len(places), dict(Counter(p[2] for p in places)), 'paths', len(paths), 'lamps', len(lamps) // 2, 'racks', len(racks) // 3)
