@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { land } from './land.js';
 import { cellsOf } from './calm.js';
+import { plow } from './plow.js';
 
 const BOULEVARD = /Jeanne-d'Arc Boulevard|Orléans Boulevard/, COLLECTORS = new Set(['Voyageur Drive', 'Vineyard Drive', 'Fortune Drive']);
 const BIKE = 2.2, ISLE = .6 /* where there is room: build() takes .35 on a narrow piece */, STEP = 4, RED = 0x7f352c, KERB = 0xb9b6ad, GRASS = 0x3a6e36, TAR = 0x3c3d40, PALE = 0xcfccc2, WHITE = 0xf1efe6;
@@ -89,7 +90,7 @@ export class Diet {
         /* the strip down the middle of a street with cars both ways */ if (!R && !S.one[e] && b - a > 8.2 && !((open[0] || open[1]) && s < 11) && !((open[2] || open[3]) && s + t > L - 11)) { const h = Math.min(1.1, (b - a - 6.6) / 2), c = (a + b) / 2; piece(c - h, c + h, 0, KERB, .14); piece(c - h + .18, c + h - .18, .15, GRASS); } }
     }
     for (const r of this.rounds) this.roundabout(r, slab, solid);
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .88, flatShading: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide });
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .88, flatShading: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide }); plow.add(mat, true);
     for (const K of C.m.values()) if (K.a.length) { const k = new THREE.Mesh(mergeGeometries(K.a), mat); k.castShadow = k.receiveShadow = true; G.add(k); }
     this.metres = Math.round(m); return G;
   }

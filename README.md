@@ -95,6 +95,7 @@ Where the fork's own code is:
 | Two-storey houses and driveways | `next/tools/suburb.py`, `next/src/facade/styles/suburb_house.js` |
 | Corner crosswalks, added sidewalks, extra trees | `next/tools/calm.py` (writes `calm.txt` for each map), `next/src/calm.js` |
 | Boulevards as Dutch main streets: one car lane each way, red bike lanes, bus pockets, compact roundabouts | `next/src/boulevard.js` |
+| Winter upkeep: streets, sidewalks and pathways ploughed, with a little snow left (Streets switch) | `next/src/plow.js` |
 | The apartment infill and halls, with every assumption listed | `next/tools/infill.py` |
 | One map per density step | `next/tools/density.sh`, `next/src/density.js` |
 | Address book, signs, paths, lamps, crossings | `next/tools/places.py`, `next/src/amenity.js` |

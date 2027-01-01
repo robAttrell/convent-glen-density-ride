@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { land } from './land.js';
 import { mapFetch } from './density.js';
+import { plow } from './plow.js';
 
 export const calm = { cross: [], walks: [], trees: [] };
 export async function loadCalm() { try { const d = await (await mapFetch('calm.txt')).json(); calm.cross = d.cross || []; calm.walks = d.walks || []; calm.trees = d.trees || []; } catch { /* then the streets are as they are */ } }
@@ -25,5 +26,5 @@ export function sidewalks() {
   const G = new THREE.Group(); G.name = 'sidewalks'; const C = cellsOf();
   for (const [ring, ...holes] of calm.walks) { const v = r => { const o = []; for (let i = 0; i + 1 < r.length; i += 2) o.push(new THREE.Vector2(r[i], r[i + 1])); return o; }, out = v(ring), H = holes.map(v); if (out.length < 3) continue; let tri; try { tri = THREE.ShapeUtils.triangulateShape(out, H); } catch { continue; }
     const all = out.concat(...H), c = C.at(all[0].x, all[0].y), o = c.P.length / 3; for (const p of all) c.P.push(p.x, land(p.x, p.y) + .045, p.y); for (const t of tri) c.I.push(o + t[0], o + t[2], o + t[1]); }
-  const mat = new THREE.MeshStandardMaterial({ color: 0xc9c6bc, roughness: .95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide }); for (const c of C.m.values()) flat(c, mat, G); return G;
+  const mat = new THREE.MeshStandardMaterial({ color: 0xc9c6bc, roughness: .95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide }); plow.add(mat); for (const c of C.m.values()) flat(c, mat, G); return G;
 }

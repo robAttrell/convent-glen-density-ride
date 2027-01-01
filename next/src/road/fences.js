@@ -6,6 +6,7 @@ import { U } from '../data.js';
 import { land, drape } from '../land.js';
 import { KERB } from '../ground.js';
 import { season } from '../season.js';
+import { plow } from '../plow.js';
 import { stairs } from '../ice.js';
 import { Shape, masonry } from '../deck-shapes.js';
 export const KINDS = ['canal', 'rail', 'mesh', 'wood', 'guard', 'wall', 'stone', 'retaining', 'hedge', 'bars']; // KINDS in next/tools/roadside.py
@@ -86,6 +87,6 @@ export function* buildFences(sp, noise, group, S, first) {
 export function buildSnow(sp, group) {
   const L = sp.lines('snowed'), B = new Map(), mat = SNOW ??= new THREE.MeshStandardMaterial({ color: 0xe3e8ec, roughness: .95 }); if (!L.n) return [];
   for (let i = 0; i < L.n; i++) { const p = L.of(i), n = p.length / 2 - 1, V = []; for (let k = 0; k < n; k++) V.push(new THREE.Vector2(p[k * 2], p[k * 2 + 1])); if (n < 3) continue; const key = Math.floor(p[0] / SQUARE) + ',' + Math.floor(p[1] / SQUARE); let b = B.get(key); if (!b) B.set(key, b = { P: [], I: [] }); const o = b.P.length / 3; for (const v of V) b.P.push(v.x, KERB + DEEP, v.y); for (const [a, c, d] of THREE.ShapeUtils.triangulateShape(V, [])) { const up = (V[c].x - V[a].x) * (V[d].y - V[a].y) - (V[c].y - V[a].y) * (V[d].x - V[a].x) < 0; b.I.push(o + a, o + (up ? c : d), o + (up ? d : c)); } }
-  return [...B.values()].map(({ P, I }) => { const g = new THREE.BufferGeometry(), N = new Float32Array(P.length); for (let i = 1; i < N.length; i += 3) N[i] = 1; g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setIndex(I); const m = new THREE.Mesh(drape(g), mat); m.geometry.computeBoundingSphere(); m.receiveShadow = true; m.matrixAutoUpdate = false; m.reach = 500; m.when = () => season.snow > .15; group.add(m); return m; });
+  return [...B.values()].map(({ P, I }) => { const g = new THREE.BufferGeometry(), N = new Float32Array(P.length); for (let i = 1; i < N.length; i += 3) N[i] = 1; g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setIndex(I); const m = new THREE.Mesh(drape(g), mat); m.geometry.computeBoundingSphere(); m.receiveShadow = true; m.matrixAutoUpdate = false; m.reach = 500; m.when = () => season.snow > .15 && !plow.on; /* ploughed pathways are not left under it */ group.add(m); return m; });
 }
 let SNOW; const DEEP = .04; // metres of it, trodden down

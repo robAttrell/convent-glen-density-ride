@@ -12,6 +12,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { land } from './land.js';
 import { hash } from './data.js';
 import { tr } from './lang.js';
+import { plow } from './plow.js';
 
 const GAP = 24, EDGE = 13, LONG = 3.6, HUMP = .08, RUN = 1.7, SLOW = 15, CELL = 256;
 const cellOf = (x, z) => Math.floor(x / 24) * 9973 + Math.floor(z / 24);
@@ -69,7 +70,7 @@ export class Woonerf {
       for (const k of [-1, 1]) { put(new THREE.CylinderGeometry(.06, .06, .9, 8).translate(k * (LONG / 2 + .45), .45, (P.side ? -1 : 1) * (P.dep / 2 - .15)), 0x2c3035); put(new THREE.CylinderGeometry(.065, .065, .1, 8).translate(k * (LONG / 2 + .45), .72, (P.side ? -1 : 1) * (P.dep / 2 - .15)), 0xf1efe6); } }
     // the white triangles on the slopes of each hump
     for (const [x, z, dx, dz, hw] of this.humps) { const c = into(x, z); for (const k of [-1, 1]) for (let v = -hw + .7; v < hw - .5; v += 1.1) { const P = [[k * RUN * .92, v - .32], [k * RUN * .25, v], [k * RUN * .92, v + .32]].map(([u, q]) => { const px = x + dx * u - dz * q, pz = z + dz * u + dx * q; return [px, land(px, pz) + .05 + this.riseAt(px, pz), pz]; }); c.ramps.push(...P[0], ...P[1], ...P[2]); } }
-    const paved = new THREE.MeshStandardMaterial({ map: brick, roughness: .92, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide }), solid = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, flatShading: true }), white = new THREE.MeshStandardMaterial({ color: 0xf1efe6, roughness: .8, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, side: THREE.DoubleSide });
+    const paved = new THREE.MeshStandardMaterial({ map: brick, roughness: .92, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide }), solid = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, flatShading: true }), white = new THREE.MeshStandardMaterial({ color: 0xf1efe6, roughness: .8, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, side: THREE.DoubleSide }); plow.add(paved); plow.add(white);
     for (const c of cells.values()) {
       if (c.I.length) { const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(c.P, 3)); b.setAttribute('uv', new THREE.Float32BufferAttribute(c.U, 2)); b.setIndex(c.I); b.computeVertexNormals(); const m = new THREE.Mesh(b, paved); m.receiveShadow = true; G.add(m); }
       if (c.solid.length) { const m = new THREE.Mesh(mergeGeometries(c.solid), solid); m.castShadow = m.receiveShadow = true; G.add(m); }
