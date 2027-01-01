@@ -7,9 +7,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { land } from './land.js';
 import { mapFetch } from './density.js';
 import { plow } from './plow.js';
+import { clear } from './clear.js';
 
 export const calm = { cross: [], walks: [], trees: [] };
-export async function loadCalm() { try { const d = await (await mapFetch('calm.txt')).json(); calm.cross = d.cross || []; calm.walks = d.walks || []; calm.trees = d.trees || []; } catch { /* then the streets are as they are */ } }
+export async function loadCalm() { try { const d = await (await mapFetch('calm.txt')).json(); calm.cross = d.cross || []; calm.walks = d.walks || []; calm.trees = d.trees || []; } catch { /* then the streets are as they are */ } try { clear.load((await (await mapFetch('places.txt')).json()).paths); } catch { /* then nothing is moved aside */ } }
 
 /* How many of the extra trees stand: 0, a half, or all. They are planted once, so a change loads the ride afresh. */
 const KEY = 'pedal-ottawa-trees'; export const TREES = [0, .5, 1]; let kept = 1; try { const v = JSON.parse(localStorage.getItem(KEY)); if (TREES.includes(v)) kept = v; } catch { /* all of them */ }

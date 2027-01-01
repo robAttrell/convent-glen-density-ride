@@ -16,6 +16,7 @@ import { land, on } from './land.js';
 import { topAt } from './deck.js';
 import { unpackTrees } from './treelist.js';
 import { extraTrees } from './calm.js';
+import { clear } from './clear.js';
 const Q = Math.PI / 2;
 
 // id: [how near the full model shows, how far the light one does, how many; width of the obstacle]
@@ -52,10 +53,11 @@ const CANVAS = [0x8c2f2a, 0x24543f, 0x23395d, 0xd9cfb8, 0x2b2c2f, 0xb9752c, 0xc9
 /** Patios are out from about the end of April to the middle of October: while a usual day has more than 9 °C */
 export const patioTime = () => season.cold > 9;
 
+/* what lies in the roadway or belongs where it is, and is not moved off a pathway */ const FIXED = /signal|cross|manhole|drain|cover|grate|hatch|stop|platform|track|rail|bridge|gate|stairs|step/i;
 export class Props {
   constructor(pack, scene, T, streets, world) {
     // the trees of the whole city are there from the start; everything else comes with its block (stand)
-    this.patios = []; this.kinds = pack.head.kinds; this.words = pack.head.names; this.scene = scene; this.s = streets; this.w = world; this.last = null; this.K = Object.fromEntries(this.kinds.map(k => [k, []])); this.K.tree = unpackTrees(pack).concat(extraTrees() /* what if: more trees (src/calm.js) */).map((o, i) => { const raw = ((o.x * 12.9898 + o.z * 78.233) % 6.283 + 6.283) % 6.283; return Object.assign(o, { y: KERB, raw, yaw: raw + Q, name: '', v: o.tall * 10, id: i, up: topAt(o.x, o.z) /* (the map has none below a bridge) */, state: {} }); });
+    this.patios = []; this.kinds = pack.head.kinds; this.words = pack.head.names; this.scene = scene; this.s = streets; this.w = world; this.last = null; this.K = Object.fromEntries(this.kinds.map(k => [k, []])); this.K.tree = unpackTrees(pack).concat(extraTrees() /* what if: more trees (src/calm.js) */).map((o, i) => { const raw = ((o.x * 12.9898 + o.z * 78.233) % 6.283 + 6.283) % 6.283; clear.aside(o, .5); /* no tree in a pathway or in the middle of a sidewalk */ return Object.assign(o, { y: KERB, raw, yaw: raw + Q, name: '', v: o.tall * 10, id: i, up: topAt(o.x, o.z) /* (the map has none below a bridge) */, state: {} }); });
     this.L = Object.fromEntries(Object.keys(STREET).map(k => [k, []])); this.each_ = {}; this.lampGrid = new Grid(48); this.sigGrid = new Grid(48); this.lit = new Grid(48); this.lit.n = 0; this.treeGrid = new Grid(48); for (const o of this.K.tree) { this.treeGrid.add(o, o.x, o.z, o.x, o.z); }
     // the lit lamps in the heads of the traffic lights: each knows which street it stands on and which way the traffic it stops is going
     const m = this.lights = new THREE.InstancedMesh(new THREE.SphereGeometry(LENS, 14, 8).scale(1, 1, .28), new THREE.MeshBasicMaterial({ toneMapped: false }), 2400); m.count = 0; m.frustumCulled = false; scene.add(m); this.walks = [0, 1].map(w => { const q = new THREE.InstancedMesh(new THREE.PlaneGeometry(.37, .37).rotateY(Math.PI), new THREE.MeshBasicMaterial({ map: walkman(w), toneMapped: false }), 160); q.count = 0; q.frustumCulled = false; scene.add(q); return q; });
@@ -67,7 +69,7 @@ export class Props {
   each(k, f) { for (const q of this.L[k]) f(q); (this.each_[k] ??= []).push(f); }
   /** Puts up what stands on the streets of one block, a piece at a time. Its houses are there already. Gives the block's own lists. */
   *stand(b) {
-    const S = this.s, P = b.s, K = this.read(P.get('pts'), P.get('ptsid'), P.get('ptsup')); for (const o of K.signal) o.yaw = o.raw - Q; yield; const L = yield* this.layout(K); for (const k in K) for (const o of K[k]) this.K[k].push(o);
+    const S = this.s, P = b.s, K = this.read(P.get('pts'), P.get('ptsid'), P.get('ptsup')); for (const o of K.signal) o.yaw = o.raw - Q; for (const k in K) if (!FIXED.test(k)) for (const o of K[k]) clear.aside(o); /* nothing stands on a pathway or in the middle of a sidewalk (src/clear.js) */ yield; const L = yield* this.layout(K); for (const k in L) if (!FIXED.test(k)) for (const o of L[k]) if (o && typeof o.x === 'number') clear.aside(o); for (const k in K) for (const o of K[k]) this.K[k].push(o);
     for (const [id, [, r]] of Object.entries(STREET)) { const list = L[id]; if (!list.length) continue; lean(id, list); for (const q of list) this.L[id].push(q); if (r) for (const q of list) S.post(q.x, q.z, r, q.up); this.fleet[id]?.more(list); yield; for (const f of this.each_[id] || []) for (const q of list) f(q); }
     for (const o of Object.values(LAMP).flatMap(([id]) => L[id])) this.lampGrid.add(o, o.lx, o.lz, o.lx, o.lz); for (const o of K.lamp) { this.lit.add(o, o.lx, o.lz, o.lx, o.lz); this.lit.n++; } for (const o of K.signal) this.sigGrid.add(o, o.x, o.z, o.x, o.z); yield; this.arms(K.signal); for (const [x, z, on] of P.head.signs) if (!on) S.post(x, z, .06); yield; yield* this.green.stand(b); this.last = null; return L;
   }

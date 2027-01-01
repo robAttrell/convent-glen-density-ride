@@ -30,11 +30,11 @@ export class Woonerf {
     this.s = S; this.on = false; this.planters = []; this.humps = []; this.gates = []; this.byEdge = new Map(); this.grid = new Map(); this.hgrid = new Map(); this.was = new Map(); this.edges = [];
     const room0 = (e, s) => S.parking ? S.parking.room(e, s) : (([a, b]) => [-a, b])(S.span(e));
     for (let e = 0; e < S.n; e++) {
-      if (S.rank[e] < 5 || S.rank[e] > 6 || S.up[e] || S.len[e] < 30 || S.w[e] < 4.5 || COLLECTORS.has(S.names[S.name[e] - 1])) continue; this.edges.push(e); const L = S.len[e], w = S.w[e], dep = Math.min(4.5, Math.max(1.3, w - 5.2)); /* what is left for driving is 5.2 m, or less on a narrow street */ let k = hash(e, 3) < .5 ? 0 : 1;
+      if (S.rank[e] < 5 || S.rank[e] > 6 || S.up[e] || S.len[e] < 4 || S.w[e] < 3.8 || /* short pieces between two corners are paved too, so that the brick does not stop and start; only the longer ones get planters */ COLLECTORS.has(S.names[S.name[e] - 1])) continue; this.edges.push(e); const L = S.len[e], w = S.w[e], dep = Math.min(4.5, Math.max(1.3, w - 5.2)); /* what is left for driving is 5.2 m, or less on a narrow street */ let k = hash(e, 3) < .5 ? 0 : 1;
       const big = n => S.adj[n].some(q => S.rank[q] <= 4 || COLLECTORS.has(S.names[S.name[q] - 1])); if (big(S.a[e]) && L > 20) this.gate(e, 7, 1); if (big(S.b[e]) && L > 20) this.gate(e, L - 7, -1);
       for (let s = EDGE; s < L - EDGE + .01; s += GAP, k++) { const side = k % 2, o = S.at(e, s, {}), half = room0(e, s)[side]; if (half < w / 2 - .6) continue; /* a row of parked cars holds this kerb */
         const sg = side ? 1 : -1, c = sg * (half - dep / 2 - .05), x = o.x - o.dz * c, z = o.z + o.dx * c, P = { e, s, side, half, dep, x, z, dx: o.dx, dz: o.dz, tree: hash(e, k + 9) < .55 }; this.planters.push(P); let B = this.byEdge.get(e); if (!B) this.byEdge.set(e, B = []); B.push(P); const g = cellOf(x, z); for (const d of [0, 1, -1, 9973, -9973, 9974, -9974, 9972, -9972]) { let G = this.grid.get(g + d); if (!G) this.grid.set(g + d, G = []); G.push(P); }
-        if (k % 2 === 1 && s + GAP / 2 < L - EDGE) this.hump(e, s + GAP / 2); }
+        /* no humps between corners any more (Rob, 1 January 2027: too many raised crossings that are not at a corner); the planters do the slowing */ }
     }
   }
   hump(e, s) { const S = this.s, o = S.at(e, s, {}), H = [o.x, o.z, o.dx, o.dz, S.w[e] / 2]; this.humps.push(H); const g = cellOf(o.x, o.z); for (const d of [0, 1, -1, 9973, -9973, 9974, -9974, 9972, -9972]) { let G = this.hgrid.get(g + d); if (!G) this.hgrid.set(g + d, G = []); G.push(H); } }

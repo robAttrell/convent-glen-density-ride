@@ -20,13 +20,13 @@ Assumed, all of it:
     100 + the share from which the ride shows them: its menu can ask for fewer shops than were built, not for more;
   - a home takes 75 m2 of 80 % of the floor area above the shops.
 """
-import json, math, sys, hashlib
+import re, json, math, sys, hashlib
 from shapely.geometry import Polygon, LineString, Point
 from shapely.strtree import STRtree
 from shapely.ops import unary_union
 
 SHARE, SHOPS, SRC, DST = float(sys.argv[1]), float(sys.argv[2]), sys.argv[3], sys.argv[4]
-HOUSE = {'detached', 'house', 'semidetached_house', 'bungalow'}
+HOUSE = {'detached', 'house', 'semidetached_house', 'bungalow', 'terrace'}   # row homes too: each home of a row is a lot of its own, and its building stands wall to wall with the neighbours
 STATIONS = [('Convent Glen', 12477.5, -5749.2), ("Jeanne d'Arc", 11533.1, -5242.5), ("Place d'Orléans", 13695.8, -6403.8)]   # the O-Train's line 1 east, from the City's layer of stations
 MAIN = {'secondary', 'tertiary', 'primary'}; STREET = MAIN | {'residential', 'unclassified'}
 BRICK = [0x8a4a3a, 0x9a5a44, 0xb08a60, 0x6e4a3c, 0xa39484, 0x7c463a, 0xc2a57c, 0x5f4a42]
@@ -48,6 +48,63 @@ STOREY, GROUND_SHOP, PARAPET, HOME = 3.1, 4.2, .6, 75
 def draw(s, salt=''):
     return int.from_bytes(hashlib.sha256((salt + s).encode()).digest()[:6], 'big') / 2 ** 48
 
+# ---------- what the invented places are called. INVENTED names, made up for this ride from the neighbourhood's own themes (the river, the
+# voyageurs, the glen and its convent, herons, maples, bikes), in both of its languages. They are made up here; any likeness to a real business is by chance. The first shop
+# of a trade to take a name has it plain; the next one adds its street ("Spoke & Bean on Vineyard").
+FUN = {
+ 'cafe': ['Spoke & Bean', 'Café du Portage', 'The Daily Pedal', 'Heron Perk', 'Le Petit Glen', 'Second Gear Coffee', 'Café des Voyageurs', 'Maple Steam', 'The Slow Drip', 'Café Rive Est'],
+ 'grocery': ['Glen Pantry', 'Marché du Quartier', 'The Full Basket', 'Voyageur Provisions', 'Épicerie de la Rivière', 'Harvest Corner', 'Le Garde-Manger', 'Fifteen-Minute Foods'],
+ 'convenience': ['The Quick Paddle', 'Dépanneur du Coin', 'Milk Run', 'Nip Out', 'Le Dépan-Vélo', 'Corner & Co.', 'Back in Five', 'Dépanneur Chez Nous'],
+ 'restaurant': ['The Portage Table', 'Chez Orléans', 'Riverbend Kitchen', 'La Grande Tablée', 'The Canoe & Fork', 'Bistro du Couvent', 'Long Sault Supper Club', 'Table des Voisins', 'The Glen Grill'],
+ 'bakery': ['Rise & Ride', 'Boulangerie du Glen', 'The Butter Tart Works', 'Pain Perdu', 'Knead for Speed', 'La Mie des Voyageurs', 'Crumb & Crust', 'Le Fournil d’Orléans'],
+ 'pharmacy': ['Glen Apothecary', 'Pharmacie du Quartier', 'The Remedy Corner', 'Heron Health Pharmacy', 'Pharmacie Rive Est', 'Well & Good Pharmacy'],
+ 'clinic': ['Riverbend Family Clinic', 'Clinique du Glen', 'The Walk-In on the Corner', 'Clinique Bon Voisin', 'Maple Leaf Medical', 'Voyageur Health'],
+ 'dentist': ['Bright Spokes Dental', 'Sourire du Glen', 'The Tooth Ferry', 'Dentisterie des Érables', 'Floss & Gloss Dental', 'Heron Smiles'],
+ 'daycare': ['Little Voyageurs', 'Garderie Les Petits Hérons', 'Tadpole Corner', 'Les Petits Pas', 'Acorn House', 'Garderie du Glen'],
+ 'hair': ['Shear Delight', 'Salon du Glen', 'Mane Street', 'Coiffure Belle Rive', 'Curl Up & Dye', 'Salon Les Ciseaux d’Or'],
+ 'barber': ['The Close Shave', 'Barbier du Coin', 'Fade & Blade', 'Le Rasoir du Voyageur', 'Sideburn Station', 'Barbier Chez Gaston'],
+ 'bank': ['Caisse du Quartier', 'Riverbend Credit Union', 'Glen Savings', 'Caisse des Voyageurs', 'The Piggy Bank', 'Caisse Rive Est'],
+ 'post_office': ['The Parcel Portage', 'Comptoir Postal du Glen', 'Stamp & Ship', 'Colis et Cie', 'Return to Sender', 'Le Courrier du Coin'],
+ 'hardware': ['Nuts & Bolts on the Glen', 'Quincaillerie du Quartier', 'The Fix-It Shed', 'Quincaillerie Le Bricoleur', 'Hammer & Paddle', 'The Tool Library'],
+ 'gym': ['Uphill Both Ways Fitness', 'Gym du Glen', 'The Sweat Lodge', 'Centre Plein Souffle', 'Second Wind', 'Portage Strength'],
+ 'library': ['The Reading Room', 'Bibliothèque du Glen', 'Heron Branch Library', 'Bibliothèque des Voyageurs', 'The Book Nook Branch', 'Bibliothèque Rive Est'],
+ 'fast_food': ['Poutine Junction', 'The Fry Bicycle', 'Casse-Croûte du Coin', 'Shawarma Shortcut', 'Le Roi de la Patate', 'Wrap & Roll', 'Patate et Pédale'],
+ 'pub': ['The Thirsty Cyclist', 'Le Vieux Portage', 'The Heron & Hound', 'Brasserie du Glen', 'The Flat Tire', 'La Dernière Ligne Droite', 'The Lock & Paddle'],
+ 'laundry': ['Spin Cycle', 'Buanderie du Coin', 'Suds & Duds', 'La Lessive du Glen', 'Fresh Sheets', 'Buanderie Belle Mousse'],
+ 'greengrocer': ['The Green Fender', 'Fruiterie du Glen', 'Roots & Shoots', 'Le Potager d’Orléans', 'Beet Street', 'Fruiterie Quatre-Saisons'],
+ 'butcher': ['The Prime Cut', 'Boucherie du Quartier', 'Chop Shop on the Glen', 'Boucherie Le Voyageur', 'Meat & Greet', 'Boucherie des Érables'],
+ 'physio': ['Back in the Saddle Physio', 'Physio du Glen', 'Good Knees', 'Physio Plein Élan', 'The Stretch', 'Physio Rive Est'],
+ 'optician': ['Clear Path Optical', 'Lunetterie du Glen', 'Four Eyes', 'Vue sur la Rivière', 'The Spectacle Shop', 'Lunetterie Belle Vue'],
+ 'vet': ['Paws & Pedals Vet', 'Vétérinaire du Glen', 'The Wagging Tail Clinic', 'Clinique Poils et Plumes', 'Heron Hollow Vet', 'Vétérinaire Bon Chien'],
+ 'bike_shop': ['Glen Chain & Gear', 'Vélo du Glen', 'The Wheel Deal', 'Cycles Voyageur', 'Two Tired Bikes', 'Atelier Roue Libre', 'Spoke Folk'],
+ 'books': ['Chapter & Verse', 'Librairie du Glen', 'The Dog-Eared Page', 'Librairie Mots et Merveilles', 'Spine & Leaf', 'Librairie Rive Est'],
+ 'clothes': ['Threads on the Glen', 'Boutique Belle Saison', 'The Toque Shop', 'Mode du Quartier', 'Layer Up', 'Boutique Fil d’Orléans'],
+ 'thrift': ['Second Spin Thrift', 'Friperie du Glen', 'Twice Loved', 'Friperie Deuxième Vie', 'The Hand-Me-Down', 'Friperie Trouvailles'],
+ 'shoes': ['Sole Mates', 'Chaussures du Glen', 'The Boot Room', 'Au Bon Pas', 'Heel & Toe', 'Chaussures Grand Pied'],
+ 'florist': ['Petal Pusher', 'Fleuriste du Glen', 'The Trillium Stand', 'Fleurs de la Rive', 'Stem & Spoke', 'Fleuriste Mille Pétales'],
+ 'pet': ['The Fetching Post', 'Animalerie du Glen', 'Whisker Lane', 'Animalerie Pattes et Cie', 'Bark Avenue', 'Le Coin des Bêtes'],
+ 'repair': ['The Mending Post', 'Atelier du Coin', 'Fix & Stitch', 'Atelier Réparetout', 'Good as New', 'Le Rafistoleur'],
+ 'ice_cream': ['The Double Scoop', 'Crèmerie du Glen', 'Brain Freeze', 'Crèmerie Belle Boule', 'Cone Voyage', 'La Vache qui Roule'],
+ 'alcohol': ['The Bottle Portage', 'Cave du Glen', 'Hops & Grapes', 'Le Cellier du Quartier', 'Cork & Spoke', 'La Bonne Bouteille'],
+ 'toys': ['The Toy Canoe', 'Jouets du Glen', 'Blocks & Bikes', 'Jouets Mille Jeux', 'Pogo & Pals', 'Le Coffre à Jouets'],
+ 'cowork': ['The Shared Desk', 'Espace du Glen', 'Work From Here', 'Atelier Commun', 'The Common Room', 'Bureau du Quartier']}
+HALLS = ['Heron Hall', 'Salle des Érables', 'The Glen Commons', 'Maison du Voisinage', 'Voyageur Hall', 'Salle du Portage', 'Riverbend Hall', 'La Grande Salle', 'The Gathering Place', 'Salle de la Rivière', 'Trillium Hall', 'Maison des Voisins', 'Cardinal Commons', 'Salle Belle Rive', 'Lantern Hall', 'Salle du Couvent']
+called = set()
+def short(road): return re.sub(r"\s+(Drive|Street|Avenue|Road|Boulevard|Crescent|Court|Place|Way|Terrace|Lane|Private|Circle|Gate|Park|Promenade|Rue|Chemin)$", '', road or '').strip()
+def fun(trade, road, key):
+    L = FUN.get(trade)
+    if not L: return ''
+    k = int(draw(key, 'name') * len(L))
+    for j in range(len(L)):
+        n = L[(k + j) % len(L)]
+        if n not in called: called.add(n); return n
+    for j in range(len(L)):
+        n = '%s on %s' % (L[(k + j) % len(L)], short(road)) if short(road) else ''
+        if n and n not in called: called.add(n); return n
+    n = L[k]; i = 2
+    while '%s %d' % (n, i) in called: i += 1
+    called.add('%s %d' % (n, i)); return '%s %d' % (n, i)
+
 d = json.load(open(SRC)); B = d['buildings']
 ride = Polygon(d['area'])
 foot = lambda b: unary_union([Polygon(p['r']).buffer(0) for p in b['parts']]) if len(b['parts']) > 1 else Polygon(b['parts'][0]['r']).buffer(0)
@@ -68,7 +125,7 @@ def front(g):
 houses = []
 for i, b in enumerate(B):
     g = F[i]
-    if b['kind'] not in HOUSE or b['hide'] or b['shops'] or not 50 < g.area < 450 or not ride.contains(g.centroid): continue
+    if b['kind'] not in HOUSE or b['hide'] or b['shops'] or not 40 < g.area < 450 or not ride.contains(g.centroid): continue
     w, t, n, dist = front(g)
     if dist > 45: continue
     c = g.centroid; ds = min(math.hypot(c.x - x, c.y - z) for _, x, z in STATIONS); main = w['kind'] in MAIN
@@ -172,7 +229,7 @@ for s in order:
     sq = sq.buffer(-.4).buffer(.4); sq = max(sq.geoms, key=lambda g: g.area) if sq.geom_type == 'MultiPolygon' else sq
     if sq.is_empty or sq.area < 250: continue
     first = B[run[0]['i']]; ring = street_first(hall, run[0]); e0, e1 = at(u0 + W * .48, v0 + depth * .3), at(u0 + W * .48, v0 + depth * .7)      # the cafe opens on the square
-    new.append(record('hall-' + first['id'], 'civic', ring, first, min(B[h['i']]['base'] for h in run), 9.2, 2, 0xb9a57e, [[round((e0[0] + e1[0]) / 2, 2), round((e0[1] + e1[1]) / 2, 2), 'cafe', '', '']], name='Community Hall', lobby=1))
+    new.append(record('hall-' + first['id'], 'civic', ring, first, min(B[h['i']]['base'] for h in run), 9.2, 2, 0xb9a57e, [[round((e0[0] + e1[0]) / 2, 2), round((e0[1] + e1[1]) / 2, 2), 'cafe', '', '']], name=HALLS[halls % len(HALLS)], lobby=1))
     d['parks'].append({'id': 'square-' + first['id'], 'kind': 'plaza', 'name': '', 'surface': 'paving_stones', 'sport': '', 'ring': [[round(x, 2), round(z, 2)] for x, z in list(sq.exterior.coords)[:-1]], 'holes': []})
     inside = lambda u, v: sq.buffer(-1).contains(Point(at(u, v)))
     x0 = u0 + W * .48
@@ -223,7 +280,7 @@ for h in going:
     if shop:
         a, b = ring[0], ring[1]; L = math.hypot(b[0] - a[0], b[1] - a[1]); k = max(1, round(L / 8))
         for j in range(k):
-            f = (j + .5) / k; shops.append([round(a[0] + (b[0] - a[0]) * f, 2), round(a[1] + (b[1] - a[1]) * f, 2), 'other', '', '']); todo.append((st, draw(first['id'], 'order%d' % j), shops[-1]))
+            f = (j + .5) / k; shops.append([round(a[0] + (b[0] - a[0]) * f, 2), round(a[1] + (b[1] - a[1]) * f, 2), 'other', '', '']); todo.append((st, draw(first['id'], 'order%d' % j), shops[-1], h['w']['name'] or ''))
         shop_n += k
     new.append(record('infill-' + first['id'], 'apartments', ring, first, first['base'], H, levels, BRICK[int(draw(first['id'], 'brick') * len(BRICK))], shops, hide=100 + st if shop else 0))
     out.add(h['i']); homes_old += 1; homes_new += min(8, max(2, max(1, round(best.area * .8 / HOME)) * (levels - (1 if shop else 0))))
@@ -236,9 +293,9 @@ for i, b in enumerate(B):
     for q in b['shops']:
         t = SAME.get(q[4], q[4]) or q[2]
         if t in have: have[t].append((q[0], q[1]))
-for st, _, q in sorted(todo, key=lambda o: o[:2]):
+for st, _, q, road in sorted(todo, key=lambda o: o[:2]):
     best = max(TRADES, key=lambda T: (min((math.hypot(q[0] - x, q[1] - z) for x, z in have[T[0]]), default=1e5) / T[2], draw('%s,%s' % (q[0], q[1]), T[0])))
-    q[2], q[4] = best[1], best[0]; have[best[0]].append((q[0], q[1]))
+    q[2], q[4] = best[1], best[0]; have[best[0]].append((q[0], q[1])); q[3] = fun(best[0], road, '%s,%s' % (q[0], q[1]))
 gone = {B[i]['id'] for i in out}; d['lots'] = [l for l in d['lots'] if l.get('house') not in gone]  # the driveways of the houses that went (suburb.py)
 d['buildings'] = [b for i, b in enumerate(B) if i not in out] + new
 if placed:
