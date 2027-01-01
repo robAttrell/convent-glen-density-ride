@@ -2,6 +2,7 @@
 // Where they go comes from next/tools/calm.py (calm.txt beside each map): crosswalks at every corner, a sidewalk along every street
 // side that has none, and more trees. The boulevards are narrowed in next/src/boulevard.js.
 // All of it is invented, a picture of what such streets could look like, not a plan of the City's. The map below stays as it is.
+import { gentle } from './gentle.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { land } from './land.js';
@@ -13,7 +14,7 @@ export const calm = { cross: [], walks: [], trees: [] };
 export async function loadCalm() { try { const d = await (await mapFetch('calm.txt')).json(); calm.cross = d.cross || []; calm.walks = d.walks || []; calm.trees = d.trees || []; } catch { /* then the streets are as they are */ } try { clear.load((await (await mapFetch('places.txt')).json()).paths); } catch { /* then nothing is moved aside */ } }
 
 /* How many of the extra trees stand: 0, a half, or all. They are planted once, so a change loads the ride afresh. */
-const KEY = 'pedal-ottawa-trees'; export const TREES = [0, .5, 1]; let kept = 1; try { const v = JSON.parse(localStorage.getItem(KEY)); if (TREES.includes(v)) kept = v; } catch { /* all of them */ }
+const KEY = 'pedal-ottawa-trees'; export const TREES = [0, .5, 1]; let kept = gentle ? .5 : 1; /* half of them on a phone unless its rider chose otherwise: trees are the largest share of what is drawn */ try { const v = JSON.parse(localStorage.getItem(KEY)); if (TREES.includes(v)) kept = v; } catch { /* the usual number */ }
 export const trees = { share: kept, loaded: kept, keep() { try { localStorage.setItem(KEY, JSON.stringify(this.share)); } catch { /* until the page closes */ } } };
 const lot = i => { const v = Math.sin(i * 127.1 + 31.7) * 43758.5453; return v - Math.floor(v); };
 /** The extra trees of this load, as next/src/treelist.js gives the mapped ones. */
