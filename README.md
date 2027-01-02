@@ -34,7 +34,10 @@ Jeanne d'Arc Boulevard, Orléans Boulevard, Fortune Drive and Voyageur Drive, pa
 **What if: apartments** (menu, Ride tab). A slider from 0 to 100 % replaces that share of the detached houses with small apartment
 buildings of three or four storeys and 4 to 8 homes each. At 10 %, 287 houses make way and the area goes from 2,865 homes to about
 4,200; the menu gives the numbers for each step. A second choice (None, Some, Many) opens shops on their ground floors. Community halls
-with a café and a paved square appear among them.
+with a café and a paved square appear among them, and 36 larger places to gather and play, each on two lots side by side: skating
+rinks, swimming pools, gymnasiums, cinemas, theatres, climbing gyms and bowling alleys under five or six storeys of homes, and
+basketball and pickleball courts out of doors. There are four of each, placed so that nearly every house has one of each sort
+within about 900 m, a walk of some 15 minutes. You can walk into the indoor ones.
 
 **Everything a short walk away.** The new shops come in 36 kinds, from grocery, pharmacy, clinic, bank and hardware store to daycare,
 library branch, bike shop and vet. Each new shop takes the kind that is most missing where it stands. The address book opens with a
