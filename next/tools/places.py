@@ -27,7 +27,8 @@ named = [i for i, w in enumerate(roads) if w['name']]; ntree = STRtree([rline[i]
 HEALTH = re.compile(r'dental|clinic|medical|chiro|optom|massage|bioped|pharma|drug mart', re.I)
 FOOD = ('cafe', 'restaurant', 'bakery', 'grocery')
 # the trades of the what-if (infill.py) that are not shops and services: -> category
-TRADE = {'cafe': 2, 'restaurant': 2, 'bakery': 2, 'fast_food': 2, 'pub': 2, 'ice_cream': 2, 'grocery': 2, 'greengrocer': 2, 'butcher': 2, 'pharmacy': 4, 'clinic': 4, 'dentist': 4, 'physio': 4, 'optician': 4, 'gym': 4, 'daycare': 0, 'library': 0}
+TRADE = {'cafe': 2, 'restaurant': 2, 'bakery': 2, 'fast_food': 2, 'pub': 2, 'ice_cream': 2, 'grocery': 2, 'greengrocer': 2, 'butcher': 2, 'pharmacy': 4, 'clinic': 4, 'dentist': 4, 'physio': 4, 'optician': 4, 'gym': 4, 'daycare': 0, 'library': 0,
+         'rink': 0, 'pool': 0, 'sports_hall': 0, 'cinema': 0, 'theatre': 0, 'climbing': 0, 'bowling': 0}   # the larger places, under homes
 
 
 def road(x, z, far=400):
@@ -67,7 +68,7 @@ def middle(b):
 
 seen = set(); schools = []
 for b in d['buildings']:
-    hall = str(b['id']).startswith('hall-'); inv = 1 if hall or b['hide'] >= 100 else 0
+    hall = str(b['id']).startswith('hall-'); inv = 1 if hall or b['hide'] >= 100 or str(b['id']).startswith('big-') else 0
     for s in b['shops']:
         x, z, kind, name, sort = s[:5]
         if kind == 'vacant': continue
@@ -95,6 +96,7 @@ for p in d['parks']:
     if len(p['ring']) < 3: continue
     g = Polygon(p['ring']); c = g.representative_point()
     if str(p['id']).startswith('square-'): continue
+    if str(p['id']).startswith('court-'): add(c.x, c.y, 1, p['sport'], p['name'], 1); continue   # the courts of the what-if (infill.py)
     if p.get('name'):
         if p['name'] not in best or best[p['name']][0] < g.area: best[p['name']] = (g.area, c.x, c.y, 'park' if p['kind'] in ('park', 'wood', 'grass', 'garden', 'recreation_ground') else p['kind'])
     elif p['kind'] == 'playground': best['\0%d' % len(best)] = (g.area, c.x, c.y, 'playground')
@@ -175,7 +177,7 @@ def outline(x, z):
         _ring[best] = [round(v, 1) for xy in list(g.exterior.coords)[:-1] for v in xy] if g.geom_type == 'Polygon' and not g.is_empty else []
     return _ring[best]
 for row in places:
-    row.append(outline(row[0], row[1]) if row[3] not in ('bus', 'park', 'playground', 'pitch') else [])
+    row.append(outline(row[0], row[1]) if row[3] not in ('bus', 'park', 'playground', 'pitch', 'basketball', 'pickleball') else [])
 
 json.dump({'v': 1, 'places': places, 'paths': paths, 'lamps': lamps, 'racks': racks}, open(OUT, 'w'), ensure_ascii=False, separators=(',', ':'))
 from collections import Counter

@@ -16,6 +16,10 @@ Assumed, all of it:
   - gathering places: three houses side by side make way for a community hall of two storeys with a cafe, beside a paved
     square with benches, picnic tables and bike racks. Three of them at the smallest share, twelve when every house goes,
     spread over the neighbourhood, by a park or on a main street where that is possible;
+  - larger places to gather and play: 36 of them, four of each sort, on two lots side by side (more where the lots are row homes),
+    each sort placed where it brings the houses nearest to it and 150 m or more from the others, for a walk of 15 minutes or less. Indoors, under four or
+    five storeys of homes (five or six storeys in all): a skating rink, a swimming pool, a gymnasium, a cinema, a theatre, a
+    climbing gym and a bowling alley. Out of doors: a basketball court and pickleball courts. They are the same at every share;
   - shops on the ground floor on main streets, and in the given share of the other buildings. The building's 'hide' is then
     100 + the share from which the ride shows them: its menu can ask for fewer shops than were built, not for more;
   - a home takes 75 m2 of 80 % of the floor area above the shops.
@@ -49,8 +53,8 @@ def draw(s, salt=''):
     return int.from_bytes(hashlib.sha256((salt + s).encode()).digest()[:6], 'big') / 2 ** 48
 
 # ---------- what the invented places are called. INVENTED names, made up for this ride from the neighbourhood's own themes (the river, the
-# voyageurs, the glen and its convent, herons, maples, bikes), in both of its languages. They are made up here; any likeness to a real business is by chance. The first shop
-# of a trade to take a name has it plain; the next one adds its street ("Spoke & Bean on Vineyard").
+# voyageurs, the glen and its convent, herons, maples, bikes), in both of its languages. They are made up here; any likeness to a real business is by chance. A name is
+# used once before any is used twice, and two shops of one name are as far apart as can be: no street names, no numbers.
 FUN = {
  'cafe': ['Spoke & Bean', 'Café du Portage', 'The Daily Pedal', 'Heron Perk', 'Le Petit Glen', 'Second Gear Coffee', 'Café des Voyageurs', 'Maple Steam', 'The Slow Drip', 'Café Rive Est'],
  'grocery': ['Glen Pantry', 'Marché du Quartier', 'The Full Basket', 'Voyageur Provisions', 'Épicerie de la Rivière', 'Harvest Corner', 'Le Garde-Manger', 'Fifteen-Minute Foods'],
@@ -89,21 +93,14 @@ FUN = {
  'toys': ['The Toy Canoe', 'Jouets du Glen', 'Blocks & Bikes', 'Jouets Mille Jeux', 'Pogo & Pals', 'Le Coffre à Jouets'],
  'cowork': ['The Shared Desk', 'Espace du Glen', 'Work From Here', 'Atelier Commun', 'The Common Room', 'Bureau du Quartier']}
 HALLS = ['Heron Hall', 'Salle des Érables', 'The Glen Commons', 'Maison du Voisinage', 'Voyageur Hall', 'Salle du Portage', 'Riverbend Hall', 'La Grande Salle', 'The Gathering Place', 'Salle de la Rivière', 'Trillium Hall', 'Maison des Voisins', 'Cardinal Commons', 'Salle Belle Rive', 'Lantern Hall', 'Salle du Couvent']
-called = set()
-def short(road): return re.sub(r"\s+(Drive|Street|Avenue|Road|Boulevard|Crescent|Court|Place|Way|Terrace|Lane|Private|Circle|Gate|Park|Promenade|Rue|Chemin)$", '', road or '').strip()
+called = {}
 def fun(trade, road, key):
+    """A name for a shop of this trade: one that no shop has yet, and once all are taken, the one whose namesake is farthest away."""
     L = FUN.get(trade)
     if not L: return ''
-    k = int(draw(key, 'name') * len(L))
-    for j in range(len(L)):
-        n = L[(k + j) % len(L)]
-        if n not in called: called.add(n); return n
-    for j in range(len(L)):
-        n = '%s on %s' % (L[(k + j) % len(L)], short(road)) if short(road) else ''
-        if n and n not in called: called.add(n); return n
-    n = L[k]; i = 2
-    while '%s %d' % (n, i) in called: i += 1
-    called.add('%s %d' % (n, i)); return '%s %d' % (n, i)
+    k = int(draw(key, 'name') * len(L)); x, z = (float(v) for v in key.split(','))
+    n = max((L[(k + j) % len(L)] for j in range(len(L))), key=lambda n: min((math.hypot(x - a, z - b) for a, b in called.get(n, [])), default=1e9))
+    called.setdefault(n, []).append((x, z)); return n
 
 d = json.load(open(SRC)); B = d['buildings']
 ride = Polygon(d['area'])
@@ -214,8 +211,71 @@ new, out, kept, shop_n, homes_new, homes_old, halls = [], set(), 0, 0, 0, 0, 0; 
 T = d['things']
 for k in ('bench', 'table', 'patio', 'rack'): T.setdefault(k, [])
 
+# ---------- the larger places: a rink, a pool, a gymnasium, a cinema... on two lots side by side, homes above those that are indoors
+BIG = [('rink', 1, ['Blue Line Arena', 'Aréna des Flocons', 'Frozen Pond Arena', 'Patinoire du Nord']), ('pool', 1, ['The Deep End', 'Piscine des Nénuphars', 'Cannonball Pool', 'Bassin des Castors']),
+       ('sports_hall', 1, ['Hoop House', 'Gymnase du Rebond', 'The Field House', 'Gymnase des Voyageurs']), ('cinema', 1, ['The Popcorn Palace', 'Ciné-Quartier', 'Matinee House', 'Cinéma du Coin']),
+       ('theatre', 1, ['Footlights Playhouse', 'Théâtre de la Ruelle', 'The Second Act', 'Scène du Voisinage']), ('climbing', 1, ['Chalk & Rope', 'Escalade Le Rocher', 'The Overhang', 'Paroi du Glen']),
+       ('bowling', 1, ['Ten Pin Alley', 'Salon de Quilles Abat', 'Gutter Ball Lanes', 'Quilles du Quartier']), ('basketball', 0, ['Rim Rattler Court', 'Terrain du Panier', 'Swish Court', 'Terrain des Trois-Points']),
+       ('pickleball', 0, ['Dink Yard', 'Terrains du Cornichon', 'The Kitchen Courts', 'Terrains de la Volée'])]
+EACH = 4
+def big_sites():
+    cand = []
+    for G in groups.values():
+        for k in range(len(G) - 1):
+            run = [G[k]]
+            while len(run) < 5 and k + len(run) < len(G) and G[k + len(run)]['g'].distance(run[-1]['g']) <= 7:
+                run.append(G[k + len(run)]); u0, u1 = frame(run)[:2]
+                if u1 - u0 >= 24: break
+            if len(run) < 2: continue
+            u0, u1 = frame(run)[:2]
+            if not 24 <= u1 - u0 <= 42: continue
+            c = unary_union([h['g'] for h in run]).centroid; cand.append(dict(run=run, x=c.x, z=c.y))
+    return cand
+bigs = 0; big_homes = 0; taken = set()
+if SHARE > 0:
+    cand = big_sites(); bt_i = [i for i in range(len(B)) if not F[i].is_empty]; bt = STRtree([F[i].buffer(2) for i in bt_i]); hard0 = keep_clear(set())[2]
+    drive = {}
+    for q in d['lots']:
+        if q.get('house') is not None: drive.setdefault(q['house'], []).append(Polygon(q['ring']).buffer(.05))
+    def fits(g, run):
+        own = {h['i'] for h in run}; mine = [q for h in run for q in drive.get(B[h['i']]['id'], [])]
+        if not ride.contains(g) or any(p.distance(g) < 3 for p in placed): return False
+        if any(bt_i[int(j)] not in own and bt.geometries[int(j)].intersects(g) for j in bt.query(g)): return False
+        return not any(hard0.geometries[int(j)].intersects(g) and not any(m.covers(hard0.geometries[int(j)]) for m in mine) for j in hard0.query(g))
+    # Where each goes: the sorts take turns, four rounds; each takes the site that brings the houses nearest to its sort (the sum over
+    # the houses of the squared distance to the nearest one), 150 m or more from the sites already taken, so that they do not bunch up.
+    import numpy as np
+    ok = []
+    for c in cand:
+        u0, u1, v0, v1, at, rect = frame(c['run']); c['g'] = next((q for q in (rect(u0, u1, v0, v0 + depth) for depth in (26, 22, 19)) if fits(q, c['run'])), None)
+        if c['g'] is not None: ok.append(c)
+    HP = np.array([[h['g'].centroid.x, h['g'].centroid.y] for h in houses]); SP = np.array([[c['x'], c['z']] for c in ok]); DD = ((HP[:, None, :] - SP[None, :, :]) ** 2).sum(2)
+    alive = np.ones(len(ok), bool); cur = [np.full(len(HP), 4e6) for _ in BIG]; chosen = []
+    for nth in range(EACH):
+        for k in range(len(BIG)):
+            if not alive.any(): break
+            tot = np.minimum(cur[k][:, None], DD).sum(0); tot[~alive] = np.inf; j = int(tot.argmin()); s = ok[j]
+            s['what'] = BIG[k]; s['nth'] = nth; chosen.append(s); cur[k] = np.minimum(cur[k], DD[:, j]); taken |= {h['i'] for h in s['run']}
+            alive &= ((SP - SP[j]) ** 2).sum(1) >= 150 ** 2
+    for s in chosen:
+        kind, indoor, names = s['what']; run = s['run']; ids = {h['i'] for h in run}; u0, u1, v0, v1, at, rect = frame(run); W = u1 - u0; first = B[run[0]['i']]; base = min(B[h['i']]['base'] for h in run); g = s['g']
+        if not indoor: g = rect(u0 + 1, u1 - 1, v0 + 1, v0 + 1 + (17.5 if kind == 'pickleball' else min(16, (W - 2) / 1.3)))
+        name = names[s['nth'] % len(names)]
+        if indoor:
+            levels = 6 if draw(first['id'], 'tall') < .5 else 5; H = round(6 + (levels - 1) * STOREY + PARAPET, 2); ring = street_first(g, run[0]); a, b = ring[0], ring[1]
+            new.append(record('big-' + first['id'], 'apartments', ring, first, base, H, levels, BRICK[int(draw(first['id'], 'brick') * len(BRICK))], [[round((a[0] + b[0]) / 2, 2), round((a[1] + b[1]) / 2, 2), 'other', name, kind]], name=name, lobby=1))
+            n_ = max(1, round(g.area * .8 / HOME)) * (levels - 1); homes_new += n_; big_homes += n_; shop_n += 1
+            for j in (-1, 1):
+                x, z = at((u0 + u1) / 2 + j * 4, v0 - 1.6); T['rack'].append([round(x, 2), round(z, 2), 0, 'rack', ''])
+        else:
+            d['parks'].append({'id': 'court-' + first['id'], 'kind': 'pitch', 'name': name, 'surface': 'asphalt', 'sport': kind, 'ring': [[round(x, 2), round(z, 2)] for x, z in list(g.exterior.coords)[:-1]], 'holes': []})
+            for j in range(3):
+                x, z = at(u0 + 3 + j * 2.2, v0 - .4); T['bench'].append([round(x, 2), round(z, 2), None, 1])
+            x, z = at(u1 - 3, v0 - .4); T['rack'].append([round(x, 2), round(z, 2), 0, 'rack', ''])
+        placed.append(g); out |= ids; homes_old += len(run); bigs += 1
+    going = [h for h in going if h['i'] not in taken]
+
 # ---------- the community halls and their squares
-taken = set()
 for s in order:
     if halls >= HUBS: break
     run = s['run']; ids = {h['i'] for h in run}
@@ -301,6 +361,6 @@ d['buildings'] = [b for i, b in enumerate(B) if i not in out] + new
 if placed:
     pt = STRtree(placed); d['trees'] = [q for q in d['trees'] if not any(placed[int(j)].distance(Point(q[0], q[1])) < 1.5 for j in pt.query(Point(q[0], q[1]).buffer(1.5)))]
 json.dump(d, open(DST, 'w'), separators=(',', ':'))
-S = dict(share=SHARE, shops=SHOPS, houses=len(houses), replaced=len(out), buildings=len(new) - halls, halls=halls, homesBefore=len(houses), homesAfter=len(houses) - homes_old + homes_new, shopUnits=shop_n, keptForLackOfRoom=kept)
+S = dict(share=SHARE, shops=SHOPS, houses=len(houses), replaced=len(out), buildings=len(new) - halls - sum(1 for b in new if b['id'].startswith('big-')), halls=halls, bigs=bigs, bigHomes=big_homes, homesBefore=len(houses), homesAfter=len(houses) - homes_old + homes_new, shopUnits=shop_n, keptForLackOfRoom=kept)
 print(json.dumps(S))
 if len(sys.argv) > 5: json.dump(S, open(sys.argv[5], 'w'))

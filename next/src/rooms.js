@@ -1,6 +1,6 @@
 // The insides of shops and community places. None of this is real: the map knows where a place is and what it is, never what it
 // looks like inside. Every place of one sort gets the same sort of room (a café, a shop, a waiting room, a hall set up for an event,
-// a library, a counter, a gym, a classroom), drawn from plain boxes and lit evenly. The room is built when one walks in, far under
+// a library, a counter, a gym, a classroom; and the larger ones: a rink, a pool, a gymnasium, a cinema or theatre, a climbing gym, a bowling alley), drawn from plain boxes and lit evenly. The room is built when one walks in, far under
 // the ground so that the street above does not show, and thrown away on the way out.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -11,10 +11,11 @@ import { tr } from './lang.js';
 const ROOM = { grocery: 'shop', greengrocer: 'shop', butcher: 'shop', supermarket: 'shop', convenience: 'shop', alcohol: 'shop', deli: 'shop', cafe: 'cafe', restaurant: 'cafe', fast_food: 'cafe', pub: 'cafe', bakery: 'cafe', ice_cream: 'cafe',
   clinic: 'clinic', dentist: 'clinic', physio: 'clinic', optician: 'clinic', vet: 'clinic', pharmacy: 'clinic', doctors: 'clinic',
   hall: 'hall', centre: 'hall', worship: 'hall', community_centre: 'hall', library: 'library', books: 'library',
-  gym: 'gym', school: 'class', daycare: 'class', bank: 'counter', post_office: 'counter', hair: 'salon', barber: 'salon', laundry: 'laundry', cowork: 'class' };
-const OUT = new Set(['park', 'playground', 'pitch', 'bus', 'station', 'garden', 'dog_park']);
+  gym: 'gym', school: 'class', daycare: 'class', bank: 'counter', post_office: 'counter', hair: 'salon', barber: 'salon', laundry: 'laundry', cowork: 'class',
+  /* the larger places of the what-if (next/tools/infill.py) */ rink: 'rink', pool: 'pool', sports_hall: 'court', cinema: 'cinema', theatre: 'cinema', climbing: 'climb', bowling: 'bowl' };
+const OUT = new Set(['park', 'playground', 'pitch', 'basketball', 'pickleball', 'bus', 'station', 'garden', 'dog_park']);
 export const roomOf = p => OUT.has(p.kind) || p.cat === 1 || p.cat === 5 ? null : ROOM[p.kind] || (p.cat === 0 ? 'hall' : p.cat === 4 ? 'clinic' : p.cat === 2 ? 'cafe' : 'shop');
-const SIZE = { cafe: [10, 8, 3.2], shop: [13, 11, 3.4], clinic: [10, 8, 3], hall: [14, 19, 4.6], library: [13, 11, 3.4], gym: [13, 12, 4], class: [10, 9, 3], counter: [9, 7.5, 3.2], salon: [9, 7, 3], laundry: [9, 7, 3] };
+const SIZE = { cafe: [10, 8, 3.2], shop: [13, 11, 3.4], clinic: [10, 8, 3], hall: [14, 19, 4.6], library: [13, 11, 3.4], gym: [13, 12, 4], class: [10, 9, 3], counter: [9, 7.5, 3.2], salon: [9, 7, 3], laundry: [9, 7, 3], rink: [24, 32, 6.5], pool: [20, 30, 5.5], court: [20, 30, 7], cinema: [14, 18, 5.5], climb: [14, 12, 8], bowl: [16, 24, 3.6] };
 const LIGHT = new THREE.Vector3(.35, .85, .4).normalize(), C = new THREE.Color();
 
 /** Gathers boxes and rounds, each painted one colour and shaded by which way its faces look, since no lamp lights them. */
@@ -48,7 +49,7 @@ function skin(w, h, draw) { const q = Math.min(96, 1536 / Math.max(w, h)), c = d
 const css = (c, f = 1) => `rgb(${Math.min(255, Math.round((c >> 16) * f))},${Math.min(255, Math.round((c >> 8 & 255) * f))},${Math.min(255, Math.round((c & 255) * f))})`;
 /** Shade where two surfaces meet: a band along each edge of a canvas. */
 function edges(g, w, h, d, a, sides = 'lrtb') { for (const k of sides) { const v = k === 't' || k === 'b', far = k === 'r' ? w : k === 'b' ? h : 0, s = k === 'r' || k === 'b' ? -1 : 1, G = v ? g.createLinearGradient(0, far, 0, far + s * d) : g.createLinearGradient(far, 0, far + s * d, 0); G.addColorStop(0, `rgba(0,0,0,${a})`); G.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = G; v ? g.fillRect(0, Math.min(far, far + s * d), w, d) : g.fillRect(Math.min(far, far + s * d), 0, d, h); } }
-const FLOOR = { cafe: 'wood', hall: 'wood', salon: 'wood', gym: 'rubber', library: 'carpet', counter: 'carpet', class: 'tile', shop: 'tile', clinic: 'tile', laundry: 'tile' };
+const FLOOR = { cafe: 'wood', hall: 'wood', salon: 'wood', gym: 'rubber', library: 'carpet', counter: 'carpet', class: 'tile', shop: 'tile', clinic: 'tile', laundry: 'tile', rink: 'rubber', pool: 'tile', court: 'wood', cinema: 'carpet', climb: 'rubber', bowl: 'carpet' };
 /** The floor: boards, tiles, carpet or rubber, the shade under the furniture and by the walls, and daylight from the two windows by the door. */
 function floorOf(type, W, D, col, solid, seats, ww) {
   const m = skin(W, D, (g, q, w, h) => { const kind = FLOOR[type], r = Math.random; g.fillStyle = css(col); g.fillRect(0, 0, w, h);
@@ -86,6 +87,12 @@ const WORDS = {
   counter(G, W, D) { poster(G, [[tr('Next, please', 'Au suivant'), 170]], 3, .5, 0, 2.6, -D / 2 + .012, 0, '#2f4a7a'); },
   salon(G, W, D) { poster(G, [[tr('Prices', 'Tarifs'), 130], [tr('Cut 28 · Colour 65', 'Coupe 28 · Couleur 65'), 90, 500], [tr('Children 18 · Beard 12', 'Enfants 18 · Barbe 12'), 90, 500]], 2, 1.1, -2.6, 2.05, -D / 2 + .012, 0, '#3a2f33', '#f4ece6'); },
   laundry(G, W, D) { poster(G, [[tr('Wash 4.50', 'Lavage 4,50'), 140], [tr('Dry 0.25 for 5 minutes', 'Séchage 0,25 pour 5 minutes'), 84, 500], [tr('Open 7 to 22', 'Ouvert de 7 h à 22 h'), 84, 500]], 2.4, 1.1, W / 2 - .012, 2.1, .2, -Math.PI / 2, '#1f5a9c'); },
+  rink(G, W, D) { poster(G, [[tr('Public skating', 'Patinage libre'), 130], [tr('Saturday and Sunday 13:00', 'Samedi et dimanche 13 h'), 84, 500], [tr('Learn to skate · Tuesday 17:30', 'Initiation au patin · mardi 17 h 30'), 84, 500], [tr('Shinny · Thursday 20:00', 'Hockey libre · jeudi 20 h'), 84, 500]], 4, 2, 0, 3.6, -D / 2 + .012, 0, '#1f3b4d'); },
+  pool(G, W, D) { poster(G, [[tr('Lane swim · 6:30 and 12:00', 'Longueurs · 6 h 30 et 12 h'), 100, 500], [tr('Family swim · Saturday 14:00', 'Bain familial · samedi 14 h'), 100, 500], [tr('Please shower before swimming', 'Douche obligatoire avant la baignade'), 80, 500]], 5, 1.6, -1.5, 3.4, -D / 2 + .012, 0, '#1f5a9c'); },
+  court(G, W, D) { poster(G, [[tr('HOME 42      VISITORS 38', 'LOCAUX 42      VISITEURS 38'), 150], [tr('Period 3 · 04:12', 'Période 3 · 04:12'), 100, 500]], 5, 1.4, 0, 5.2, -D / 2 + .012, 0, '#141414', '#ff5a3c'); },
+  cinema(G, W, D, H, p) { poster(G, p.kind === 'theatre' ? [[tr('This season', 'Cette saison'), 130], [tr('The Long Portage · a comedy', 'Le long portage · comédie'), 84, 500], [tr('Improv night · Fridays', 'Soirée d’impro · les vendredis'), 84, 500]] : [[tr('Now showing', 'À l’affiche'), 130], [tr('The Last Canoe · 19:00', 'Le dernier canot · 19 h'), 84, 500], [tr('Herons at Dawn · 21:15', 'Hérons à l’aube · 21 h 15'), 84, 500], [tr('Family matinee · Saturday 10:30', 'Matinée familiale · samedi 10 h 30'), 84, 500]], 2.6, 1.5, W / 2 - .012, 2.2, D / 2 - 3.2, -Math.PI / 2, '#141414', '#f4d35e'); },
+  climb(G, W, D) { poster(G, [[tr('Check your knot', 'Vérifiez votre nœud'), 130], [tr('Check your partner', 'Vérifiez votre partenaire'), 110, 500], [tr('First visit? Ask at the desk', 'Première visite? Demandez au comptoir'), 80, 500]], 3, 1.3, W / 2 - .012, 2.2, 1.5, -Math.PI / 2, '#2b2b2b', '#f2b134'); },
+  bowl(G, W, D) { poster(G, [[tr('Glow bowling · Friday 20:00', 'Quilles fluo · vendredi 20 h'), 110], [tr('Leagues · Tuesday and Wednesday', 'Ligues · mardi et mercredi'), 84, 500], [tr('Shoes at the counter', 'Souliers au comptoir'), 84, 500]], 3.4, 1.1, W / 2 - .012, 2.1, D / 2 - 6, -Math.PI / 2, '#3a2f5a', '#f4ece6'); },
 };
 
 const FILL = {
@@ -140,6 +147,56 @@ const FILL = {
     for (let i = 0; i < 7; i++) { const x = -W / 2 + .9 + i * .95, z = -D / 2 + .45; K.box(.85, 1.9, .8, 0xe9ecee, x, 0, z, true); for (const y of [.5, 1.4]) { const g = new THREE.CylinderGeometry(.27, .27, .04, 18).rotateX(Math.PI / 2).translate(x, y, z + .41); K.add(g, 0x2a3a4a, 1); } }
     K.desk(3, 1, 0, .8, 0xe9e4d8, .9); for (let i = 0; i < 3; i++) K.box(.55, .35, .4, BRIGHT[i + 1], -1 + i, .9, .8); for (let i = 0; i < 4; i++) K.chair(W / 2 - .45, -1 + i * .7, Math.PI / 2, 0x4f8fa8);
   },
+  rink(K, W, D, H, s) { /* a sheet of ice inside white boards, a players' bench, stands, the ice resurfacer, skates to rent by the door */
+    const w = W - 6, d = D - 8, z0 = -1; K.box(w, .03, d, 0xeef6fb, 0, 0, z0, false, 1); K.box(w, .004, .3, 0xd0342c, 0, .03, z0, false, 1); for (const k of [-1, 1]) { K.box(w, .004, .3, 0x2f6fd0, 0, .03, z0 + k * 4.5, false, 1); K.box(w, .004, .06, 0xd0342c, 0, .03, z0 + k * (d / 2 - 2.6), false, 1); K.cyl(.9, .004, 0xd0342c, k * 4.5, .03, z0 + k * 8); K.cyl(.82, .005, 0xeef6fb, k * 4.5, .03, z0 + k * 8); }
+    K.cyl(1.5, .004, 0x2f6fd0, 0, .031, z0); K.cyl(1.42, .005, 0xeef6fb, 0, .031, z0);
+    for (const k of [-1, 1]) { K.box(.16, 1.1, d, 0xf7f7f4, k * (w / 2 + .08), 0, z0, true); K.box(.18, .18, d, 0xe8c547, k * (w / 2 + .08), 0, z0); K.box(w, 1.1, .16, 0xf7f7f4, 0, 0, z0 - d / 2 - .08, true); }
+    for (const k of [-1, 1]) K.box(w / 2 - 1.1, 1.1, .16, 0xf7f7f4, k * (w / 4 + .55), 0, z0 + d / 2 + .08, true); K.box(w, .18, .16, 0xe8c547, 0, 0, z0 - d / 2 - .08);
+    for (const k of [-1, 1]) { const z = z0 + k * (d / 2 - 2.6); K.box(1.83, .05, .05, 0xd0342c, 0, 1.2, z); for (const e of [-1, 1]) K.box(.05, 1.2, .05, 0xd0342c, e * .9, 0, z); K.box(1.83, 1.1, .03, 0xf2f2f2, 0, 0, z + k * .7); }
+    K.box(.45, .45, 7, 0x7a5a3a, -W / 2 + 1.3, 0, z0 - 4, true); K.box(.45, .45, 7, 0x7a5a3a, -W / 2 + 1.3, 0, z0 + 5, true);
+    for (let i = 0; i < 3; i++) K.box(.75, .42 * (3 - i), d - 4, i % 2 ? 0x8a8f94 : 0x9aa0a6, W / 2 - .4 - i * .75, 0, z0, true);
+    K.box(3, 1.5, 1.6, 0x2f5d8a, -W / 2 + 5, 0, -D / 2 + 1.2, true); K.box(1, .7, 1.2, 0xe9ecee, -W / 2 + 5.6, 1.5, -D / 2 + 1.2); for (const e of [-1, 1]) K.cyl(.32, .3, 0x1e1e1e, -W / 2 + 5 + e, 0, -D / 2 + 2.05);
+    K.box(3.4, 1.05, .7, 0x3d4f5e, W / 2 - 4.5, 0, D / 2 - 2.4, true); K.shelves(W / 2 - .3, D / 2 - 2.6, 3.4, true, s, 1.9, [0x1e1e1e, 0xf2efe6, 0x8a8f94, 0x2f5d8a], false);
+  },
+  pool(K, W, D, H, s) { /* a 25 m pool of five lanes, starting blocks, a lifeguard's chair, a warm pool for the little ones, benches on the deck */
+    const x0 = -2.5, z0 = -1.5, w = 11, d = 25; K.box(w + .6, .05, d + .6, 0xf2efe6, x0, 0, z0); K.box(w, .06, d, 0x2f9fd0, x0, 0, z0, true, 1);
+    for (let i = 1; i < 5; i++) for (let j = 0; j < 25; j++) K.box(.09, .05, .96, j % 2 ? 0xd0342c : 0xf7f7f4, x0 - w / 2 + i * w / 5, .05, z0 - d / 2 + j + .5, false, 1);
+    for (let i = 0; i < 5; i++) { const x = x0 - w / 2 + (i + .5) * w / 5; K.box(.55, .5, .6, 0xe9ecee, x, 0, z0 + d / 2 + .75, true); K.box(.5, .04, .55, 0x2f5d8a, x, .5, z0 + d / 2 + .75); K.box(.2, .004, d - 2, 0x1a5f8a, x, .061, z0, false, 1); }
+    { const x = x0 + w / 2 + 1.5, z = z0 - 3; for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) K.box(.06, 1.7, .06, 0xf7f7f4, x + i * .3, 0, z + j * .3); K.box(.7, .06, .7, 0xf7f7f4, x, 1.7, z); K.box(.7, .6, .06, 0xd0342c, x + .0, 1.76, z); K.solid.push([x - .4, z - .4, x + .4, z + .4]); K.cyl(.3, .08, 0xe8702a, x + .6, .9, z + .2); }
+    K.cyl(2.3, .5, 0xd9e6ea, W / 2 - 3, 0, -D / 2 + 3.5, true); K.cyl(2, .51, 0x4fb8e0, W / 2 - 3, 0, -D / 2 + 3.5); for (let i = 0; i < 4; i++) K.ball(.16, BRIGHT[i], W / 2 - 3.8 + i * .5, .6, -D / 2 + 3.2 + (i % 2) * .7);
+    for (let i = 0; i < 3; i++) K.box(.5, .45, 2.4, 0x7a9aa8, W / 2 - .4, 0, 1 + i * 3.4, true); for (let i = 0; i < 6; i++) K.box(.5, .06, .9, BRIGHT[i % 5], W / 2 - 1.3 - Math.floor(i / 3) * .7, .0, 9.5 - (i % 3) * 1.2);
+    for (const x of [-W / 2 + 2.5, -W / 2 + 5.5]) { K.box(1, 2.1, .06, 0x2f5d8a, x, 0, -D / 2 + .05); } K.box(3, .05, .45, 0xf7f7f4, x0, .9, z0 - d / 2 - 1.6); K.box(.4, .9, .4, 0xe9ecee, x0, 0, z0 - d / 2 - 1.2, true); K.shelves(-W / 2 + .3, D / 2 - 3.5, 3, true, s, 1.6, [0xf2efe6, 0x4aa3df, 0xf2b134], false);
+  },
+  court(K, W, D, H, s) { /* a full basketball court with its lines and two hoops, stands along one side, balls on a rack */
+    const w = 15, d = 26, z0 = -1, L = 0xf7f7f4; for (const k of [-1, 1]) { K.box(.06, .004, d, L, k * w / 2, .005, z0, false, 1); K.box(w, .004, .06, L, 0, .005, z0 + k * d / 2, false, 1); K.box(4.9, .004, 5.8, 0x2f5d8a, 0, .004, z0 + k * (d / 2 - 2.9), false, 1); K.cyl(1.8, .004, 0x2f5d8a, 0, .0035, z0 + k * (d / 2 - 5.8)); }
+    K.box(w, .004, .06, L, 0, .005, z0, false, 1); K.cyl(1.8, .004, 0xd0342c, 0, .004, z0);
+    for (const k of [-1, 1]) { const z = z0 + k * (d / 2 + .6); K.box(.12, H - 3.5, .12, 0x3a3a3a, 0, 3.5, z - k * 1.1); /* the hoops hang from the ceiling, so the floor stays clear */ K.box(1.8, 1.05, .05, 0xf7f7f4, 0, 2.75, z - k * 1.2, false, 1); K.box(.6, .45, .06, 0xd0342c, 0, 2.95, z - k * 1.22); K.add(new THREE.TorusGeometry(.23, .02, 6, 16).rotateX(Math.PI / 2).translate(0, 3.05, z - k * 1.5), 0xe8702a, 1); }
+    for (let i = 0; i < 3; i++) K.box(.75, .42 * (3 - i), d - 6, i % 2 ? 0x8a6a44 : 0x9a7a52, W / 2 - .4 - i * .75, 0, z0, true);
+    K.box(1.6, .9, .5, 0x555b61, -W / 2 + .5, 0, 4, true); for (let i = 0; i < 5; i++) K.ball(.12, 0xe8702a, -W / 2 + .5, 1.02, 3.4 + i * .3); K.box(.45, .45, 5, 0x7a5a3a, -W / 2 + .4, 0, -4, true); K.box(.3, 2, 2, 0x2f5d8a, -W / 2 + .2, .0, -D / 2 + 1.4);
+  },
+  cinema(K, W, D, H, s, p) { /* rows of seats before a screen (a cinema) or a stage with its curtain (a theatre); tickets and popcorn by the door */
+    const stage = p.kind === 'theatre'; if (stage) { K.box(W - 2, .9, 3.6, 0x7a5a3a, 0, 0, -D / 2 + 1.9, true); K.box(W - 2, H - 1.2, .1, 0x23282e, 0, .9, -D / 2 + .15); for (const k of [-1, 1]) K.box(1.6, H - 1.2, .25, 0x8a1f2b, k * (W / 2 - 1.9), .9, -D / 2 + 3.3); K.box(W - 2, .7, .3, 0x8a1f2b, 0, H - .9, -D / 2 + 3.4); K.box(1.4, 1.1, .7, 0xb98a55, 1.5, .9, -D / 2 + 1.6); K.box(.5, 1.5, .5, 0x4f9547, -3, .9, -D / 2 + 1.2); }
+    else { K.box(W - 2.4, 4, .06, 0xf7f7f2, 0, 1, -D / 2 + .1, false, 1); K.box(W - 2, 4.3, .04, 0x141414, 0, .85, -D / 2 + .06); for (const k of [-1, 1]) K.box(.5, 1.2, .4, 0x1e1e1e, k * (W / 2 - .6), 2.2, -D / 2 + .4); }
+    for (let r = 0; r < 8; r++) for (let i = 0; i < 12; i++) { if (i === 3 || i === 8) continue; K.chair((i - 5.5) * .85, -D / 2 + (stage ? 6.2 : 4.6) + r * 1.1, 0, r % 2 ? 0x8a1f2b : 0x9a2a34, .42); }
+    K.box(3, 1.05, .7, 0x2b2b2b, W / 2 - 2.4, 0, D / 2 - 1.7, true); K.box(.7, .8, .6, 0xf2c438, W / 2 - 1.6, 1.05, D / 2 - 1.7, false, 1); K.box(.74, .12, .64, 0xc0392b, W / 2 - 1.6, 1.85, D / 2 - 1.7); for (let i = 0; i < 4; i++) K.cyl(.07, .2, i % 2 ? 0xd0342c : 0xf7f7f4, W / 2 - 3.4 + i * .3, 1.05, D / 2 - 1.75, false, .1);
+    K.cyl(.035, .95, 0xb8963a, -W / 2 + 2.2, 0, D / 2 - 2.6, true); K.cyl(.035, .95, 0xb8963a, -W / 2 + .6, 0, D / 2 - 2.6, true); K.box(1.6, .04, .03, 0x7a2e3a, -W / 2 + 1.4, .86, D / 2 - 2.6);
+  },
+  climb(K, W, D, H, s) { /* walls of holds to the ceiling, a boulder in the middle, mats, ropes, a desk and shoes to rent */
+    const face = (x, y, z, w, h, turn, seed, n) => { for (let i = 0; i < n; i++) { const a = (hash(seed + i, 1) - .5) * w, b = .4 + hash(seed + i, 2) * (h - .6), c = BRIGHT[Math.floor(hash(seed + i, 3) * 5)]; K.ball(.07 + hash(seed + i, 4) * .06, c, x + (turn ? 0 : a), y + b, z + (turn ? a : 0)); } };
+    K.box(W - .6, H - .3, .5, 0xcdbf9f, 0, 0, -D / 2 + .25, true); K.box(4, 3, 1.2, 0xbfae8a, -2, H - 3.3, -D / 2 + 1.1); face(0, 0, -D / 2 + .52, W - 1, H - .6, 0, s, 150); face(-2, H - 3.3, -D / 2 + 1.72, 3.8, 2.9, 0, s + 400, 30);
+    K.box(.5, H - .3, D - 5.5, 0xd6c9aa, -W / 2 + .25, 0, -1.8, true); face(-W / 2 + .52, 0, -1.8, D - 6, H - .6, 1, s + 900, 90);
+    K.box(3.2, 3.6, 2.4, 0x9aa0a6, 2.6, 0, .6, true); face(2.6, 0, 1.82, 3, 3.5, 0, s + 1300, 34); face(.98, 0, .6, 2.2, 3.5, 1, s + 1500, 26); K.box(5, .3, 4.4, 0x2f5d8a, 2.6, 0, .6); K.box(W - 1.2, .3, 2.2, 0x2f5d8a, .2, 0, -D / 2 + 1.7);
+    for (let i = 0; i < 5; i++) { const x = -4.5 + i * 2.3; K.box(.03, H - 1.2, .03, [0xe2574c, 0x58b368, 0x4aa3df][i % 3], x, 1, -D / 2 + .75); K.box(.03, H - 1.2, .03, 0xf2efe6, x + .18, 1, -D / 2 + .95); }
+    K.box(2.6, 1.05, .7, 0x3d4f5e, W / 2 - 2.2, 0, D / 2 - 2.2, true); K.shelves(W / 2 - .3, D / 2 - 4.6, 2.6, true, s, 1.7, [0x1e1e1e, 0xe2574c, 0xf2b134, 0x4aa3df], false); for (let i = 0; i < 3; i++) K.cyl(.16, .28, 0xf2efe6, -W / 2 + 1.4 + i * .5, 0, D / 2 - .8); K.box(.45, .45, 2.4, 0x7a5a3a, -W / 2 + 1.6, 0, D / 2 - 2.6, true);
+  },
+  bowl(K, W, D, H, s) { /* six lanes with their pins, ball returns, seats to wait on, shoes at the counter */
+    const n = 6, p = 1.9, x1 = -W / 2 + 1.5, zf = -D / 2 + 1, len = 15, zc = zf + len / 2;
+    for (let i = 0; i < n; i++) { const x = x1 + i * p; K.box(1.06, .03, len, 0xdcb878, x, 0, zc, false, 1); for (const k of [-1, 1]) K.box(.22, .02, len, 0x3a3a3a, x + k * .64, 0, zc); for (let j = 0; j < 7; j++) K.box(.03, .004, .12, 0x5a3a2a, x - .45 + j * .15, .03, zf + len - 4.5 + Math.abs(j - 3) * .25, false, 1);
+      let q = 0; for (let r = 0; r < 4; r++) for (let c = 0; c <= r; c++) { if (hash(s + i * 7, q++) < .25) continue; K.cyl(.055, .38, 0xf7f7f4, x + (c - r / 2) * .3, .03, zf + 1.1 - r * .26, false, .03); } K.box(1.5, .5, .06, 0x141414, x, 2.2, zf + .4, false, 1); K.box(.5, .2, .04, [0xe2574c, 0xf2b134, 0x4aa3df][i % 3], x, 2.35, zf + .44, false, 1); }
+    K.box(n * p, 1.1, .3, 0x23282e, x1 + (n - 1) * p / 2, 1.05, zf + .2); K.solid.push([x1 - .9, zf - 1, x1 + (n - 1) * p + .9, zf + len]);
+    for (let i = 0; i < n; i += 2) { const x = x1 + i * p + p / 2, z = zf + len + 1.4; K.box(.5, .55, 1.8, 0x555b61, x, 0, z, true); for (let j = 0; j < 4; j++) K.ball(.11, BRIGHT[(i + j) % 5], x, .66, z - .6 + j * .4); K.table(x, z + 2.6, .5, 0xe9dfc8); for (let j = 0; j < 4; j++) { const a = j / 4 * 6.283 + .8; K.chair(x + Math.sin(a) * .85, z + 2.6 - Math.cos(a) * .85, a + Math.PI, 0xd0342c); } }
+    K.box(.7, 1.05, 3.4, 0x3a2f5a, W / 2 - 1.9, 0, D / 2 - 4, true); K.shelves(W / 2 - .3, D / 2 - 4, 4.6, true, s, 1.9, [0xd0342c, 0x2f5d8a, 0xf2efe6, 0x1e1e1e], false); K.plant(-W / 2 + .6, D / 2 - .7);
+  },
 };
 
 /** What makes a room look used: the people in it (staff where they work, others where they would stand; some of the chairs are taken too), and the small things. */
@@ -192,9 +249,33 @@ const MORE = {
     K.person(0, 1.75, 0); K.person(-1.7, -D / 2 + 1.5, 0); K.person(2.2, -D / 2 + 1.6, .3);
     for (let i = 0; i < 3; i++) { const x = -3 + i * 1.6; K.box(.55, .34, .42, 0xdfe5e8, x, 0, -D / 2 + 1.3, true); K.ball(.2, BRIGHT[i], x - .08, .4, -D / 2 + 1.3); K.ball(.17, BRIGHT[i + 2], x + .12, .42, -D / 2 + 1.25); } K.box(.8, 1.8, .6, 0x2f5d8a, W / 2 - .5, 0, 2.8, true); K.box(.04, .9, .4, 0xbfe0f7, W / 2 - .92, .7, 2.8, false, 1); for (let i = 0; i < 4; i++) K.box(.35, .04, .3, [0xffffff, 0xbfe0f7, 0xf7c1c1, 0xf7e27a][i], -.9 + i * .1, .9 + i * .04, .7);
   },
+  rink(K, W, D) {
+    const z0 = -1; for (const [x, z, a] of [[-5, -8, .4], [2, -10, 1.6], [6, -3, 2.9], [-3, -2, -1], [4.5, 4, 3.6], [-6, 5, .2], [0, 8, 1.2], [-1.5, -5.5, 2.2], [7, -9, -.5]]) K.person(x, z0 + z, a); K.person(1.2, z0 + 2.5, 0, 'staff');
+    for (const z of [-7, -3.5, 1, 4.5, 8]) K.person(W / 2 - .4, z0 + z, -Math.PI / 2, 'guest', 1.26, .45); for (const z of [-5, 2.5]) K.person(W / 2 - 1.15, z0 + z, -Math.PI / 2, 'guest', .84, .45); K.person(W / 2 - 4.5, D / 2 - 1.8, Math.PI, 'staff'); K.person(W / 2 - 5, D / 2 - 3.3, 0);
+    K.person(-W / 2 + 1.3, z0 - 5, Math.PI / 2, 'guest', 0, .45); K.person(-W / 2 + 1.3, z0 - 3, Math.PI / 2, 'guest', 0, .45);
+  },
+  pool(K, W, D) {
+    const x0 = -2.5, z0 = -1.5; for (const [i, z, a] of [[0, -6, 0], [1, 3, Math.PI], [2, -9, 0], [2, 7, Math.PI], [3, -1, 0], [4, 9.5, Math.PI], [4, -7, 0]]) K.person(x0 - 5.5 + (i + .5) * 2.2, z0 + z, a, 'guest', -1.28);
+    K.person(x0 + 7, z0 - 3, -Math.PI / 2, 'staff', 1.3, .45); K.person(W / 2 - 3.6, -D / 2 + 3.2, 1, 'guest', -.75); K.person(W / 2 - 2.6, -D / 2 + 4, -2, 'guest', -.75); K.person(W / 2 - .4, 1.4, -Math.PI / 2, 'guest', 0, .45); K.person(W / 2 - .4, 8.2, -Math.PI / 2, 'guest', 0, .45);
+    K.person(x0 - 1, z0 + 14.4, 0); K.person(x0 + 3.4, z0 + 14.6, 0); K.person(-W / 2 + 1.2, -4, Math.PI / 2, 'staff'); K.person(W / 2 - 2.4, 6, .6);
+  },
+  court(K, W, D) {
+    const z0 = -1; for (const [x, z, a] of [[-2, -9, 0], [1.5, -8, -.4], [3.5, -6, -.9], [-4, -6.5, .8], [0, -5, 0], [2.5, -10.5, 2.6], [-1, -10.8, 3], [-3.5, -9.5, 2], [5, -3, -.6], [-5.5, -2, .3]]) K.person(x, z0 + z, a); K.person(-6.8, z0 - 1, Math.PI / 2, 'staff'); K.ball(.12, 0xe8702a, .3, 2.6, z0 - 9.6);
+    for (const z of [-8, -5, -1.5, 2, 5.5, 8]) K.person(W / 2 - .4, z0 + z, -Math.PI / 2, 'guest', 1.26, .45); for (const z of [-6.5, .5, 4]) K.person(W / 2 - 1.15, z0 + z, -Math.PI / 2, 'guest', .84, .45); K.person(-W / 2 + .4, -5, Math.PI / 2, 'guest', 0, .45); K.person(-W / 2 + .4, -3, Math.PI / 2, 'guest', 0, .45);
+  },
+  cinema(K, W, D, H, s, p) {
+    K.person(W / 2 - 2.4, D / 2 - 1.1, Math.PI, 'staff'); K.person(W / 2 - 2.6, D / 2 - 2.7, 0); K.person(-W / 2 + 1.4, D / 2 - 1.9, 0, 'staff');
+    if (p.kind === 'theatre') { K.person(-1, -D / 2 + 2.4, Math.PI, 'speaker', .9); K.person(.6, -D / 2 + 2, 2.6, 'speaker', .9); K.person(2.4, -D / 2 + 2.6, -2.4, 'speaker', .9); }
+  },
+  climb(K, W, D, H) {
+    for (const [x, up] of [[-4.5, 2.2], [-2.2, 4.6], [.1, 1.4], [2.4, 3.4], [4.7, 5.6]]) { K.person(x + .1, -D / 2 + .85, 0, 'guest', up); K.person(x + .4, -D / 2 + 3.2, 0); } K.person(2.2, 2.05, 0, 'guest', 1.1); K.person(3.6, 2.6, .3); K.person(W / 2 - 2.2, D / 2 - 1.6, Math.PI, 'staff'); K.person(-W / 2 + 1.6, D / 2 - 2.2, Math.PI / 2, 'guest', 0, .45);
+  },
+  bowl(K, W, D) {
+    const x1 = -W / 2 + 1.5, z = -D / 2 + 16.6; for (const i of [0, 1, 3, 4]) K.person(x1 + i * 1.9, z + (i % 2) * .5, 0); K.person(x1 + 2.4, z + 1.6, .5); K.person(W / 2 - 1.2, D / 2 - 4, -Math.PI / 2, 'staff'); K.person(W / 2 - 2.8, D / 2 - 3.6, Math.PI / 2);
+  },
 };
-const TAKEN = { cafe: .5, hall: .5, clinic: .5, library: .6, class: .5, laundry: .5 };
-const LOOKS = { cafe: [0x9a7a5a, 0xf3ead8], shop: [0xcfd2d0, 0xf4f4f0], clinic: [0xc9d6d8, 0xf2f6f6], hall: [0xb08d5e, 0xf1ead9], library: [0x7d8a6a, 0xf1ecdf], gym: [0x4a5058, 0xe6eaee], class: [0xc7b58f, 0xf7f1dd], counter: [0xb9b3a6, 0xeef0ee], salon: [0xa89a8c, 0xf4ece6], laundry: [0xb7c3c9, 0xf1f6f8] };
+const TAKEN = { cafe: .5, hall: .5, clinic: .5, library: .6, class: .5, laundry: .5, cinema: .3, bowl: .5 };
+const LOOKS = { cafe: [0x9a7a5a, 0xf3ead8], shop: [0xcfd2d0, 0xf4f4f0], clinic: [0xc9d6d8, 0xf2f6f6], hall: [0xb08d5e, 0xf1ead9], library: [0x7d8a6a, 0xf1ecdf], gym: [0x4a5058, 0xe6eaee], class: [0xc7b58f, 0xf7f1dd], counter: [0xb9b3a6, 0xeef0ee], salon: [0xa89a8c, 0xf4ece6], laundry: [0xb7c3c9, 0xf1f6f8], rink: [0x5a6068, 0xe8eef2], pool: [0xd9e6ea, 0xeaf3f5], court: [0xc99a5a, 0xe9e6dc], cinema: [0x6a2e3a, 0x3a3440], climb: [0x4a5058, 0xe6e2d8], bowl: [0x3a4a6b, 0xe9dfc8] };
 
 /** Builds the room of a place. Returns { group, y, w, d, start: [x, z], keep(p), dispose() }; x and z are counted from the middle of the floor, the door is in the middle of the wall at +z. */
 export function build(p, title, sub, at, y) {
